@@ -1,14 +1,13 @@
 # email_sender.py
 import json
 import mimetypes
-import smtplib
 from dataclasses import dataclass
 from datetime import datetime
-from email.message import EmailMessage
 from pathlib import Path
 from typing import Dict, List, Optional, Union, Any
 
 from config import EMAIL_LOG_DIR, EMAIL_LOG_FILE, EMAIL_TEMPLATES_JSON_PATH
+from mail.graph_client import GraphClient, send_email_graph
 
 
 # =========================
@@ -24,12 +23,8 @@ TEMPLATES_JSON_PATH = EMAIL_TEMPLATES_JSON_PATH
 # CONFIG (modifica qui)
 # =========================
 
-SMTP_SERVER = "smtp-mail.outlook.com"
-SMTP_PORT = 587
 SENDER_EMAIL = "noreply@moveoservizi.com"
 SENDER_NAME = "NoReply Moveo Servizi"
-SENDER_PASSWORD = "Viaspinelli90!"
-USE_TLS = True
 
 # =========================
 # TEMPLATE REGISTRY (DEFAULT)
@@ -77,20 +72,14 @@ class EmailSender:
     def __init__(
         self,
         sender_email: str = SENDER_EMAIL,
-        sender_password: str = SENDER_PASSWORD,
-        smtp_server: str = SMTP_SERVER,
-        smtp_port: int = SMTP_PORT,
-        use_tls: bool = USE_TLS,
         templates: Optional[Dict[str, Dict[str, Any]]] = None,
         templates_json_path: Path = TEMPLATES_JSON_PATH,
         log_file: Path = LOG_FILE,
         autosync_templates_with_defaults: bool = True,
     ):
         self.sender_email = sender_email
-        self.sender_password = sender_password
-        self.smtp_server = smtp_server
-        self.smtp_port = smtp_port
-        self.use_tls = use_tls
+        self.graph_account = {"email": self.sender_email}
+        self.graph_client = GraphClient(self.graph_account)
 
         self.templates_json_path = Path(templates_json_path)
         self.log_file = Path(log_file)
@@ -130,8 +119,7 @@ class EmailSender:
     ) -> EmailSendResult:
         allegati = allegati or []
         try:
-            msg = self._build_message(to=destinatario, subject=oggetto, body=testo, attachments=allegati)
-            message_id = self._smtp_send(msg)
+            message_id = self._graph_send(destinatario, oggetto, testo, allegati)
 
             self._write_log(
                 ok=True,
@@ -189,8 +177,7 @@ class EmailSender:
             subject = self._apply_placeholders(subject_raw, campi)
             body = self._apply_placeholders(body_raw, campi)
 
-            msg = self._build_message(to=destinatario, subject=subject, body=body, attachments=allegati)
-            message_id = self._smtp_send(msg)
+            message_id = self._graph_send(destinatario, subject, body, allegati)
 
             self._write_log(
                 ok=True,
@@ -278,40 +265,36 @@ class EmailSender:
         return merged
 
     # -------------------------
-    # Internals (SMTP/MIME)
+    # Internals (Microsoft Graph)
     # -------------------------
-    def _smtp_send(self, msg: EmailMessage) -> str:
-        with smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=30) as server:
-            server.ehlo()
-            if self.use_tls:
-                server.starttls()
-                server.ehlo()
-            server.login(self.sender_email, self.sender_password)
-            server.send_message(msg)
-        return msg.get("Message-ID", "")
-
-    def _build_message(self, to: str, subject: str, body: str, attachments: List[Union[str, Path]]) -> EmailMessage:
-        msg = EmailMessage()
-        msg["From"] = self.sender_email
-        msg["To"] = to
-        msg["Subject"] = subject
-        msg["Date"] = datetime.now().strftime("%a, %d %b %Y %H:%M:%S")
-        msg["Message-ID"] = f"<{datetime.now().strftime('%Y%m%d%H%M%S%f')}@moveo.local>"
-        msg.set_content(body)
-
+    def _graph_send(
+        self,
+        to: str,
+        subject: str,
+        body: str,
+        attachments: List[Union[str, Path]],
+    ) -> str:
+        attachments_ram = []
         for item in attachments:
             path = Path(item)
             if not path.exists() or not path.is_file():
                 raise FileNotFoundError(f"Allegato non trovato o non è un file: {path}")
 
-            ctype, encoding = mimetypes.guess_type(str(path))
-            if ctype is None or encoding is not None:
-                ctype = "application/octet-stream"
-            maintype, subtype = ctype.split("/", 1)
+            content_type, encoding = mimetypes.guess_type(str(path))
+            if content_type is None or encoding is not None:
+                content_type = "application/octet-stream"
+            attachments_ram.append(
+                {"data": path.read_bytes(), "filename": path.name, "mimetype": content_type}
+            )
 
-            msg.add_attachment(path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name)
-
-        return msg
+        return send_email_graph(
+            account=self.graph_account,
+            to_address=to,
+            subject=subject,
+            body=body,
+            attachments_ram=attachments_ram,
+            client=self.graph_client,
+        )
 
     def _apply_placeholders(self, text: str, fields: Dict[str, str]) -> str:
         out = text
