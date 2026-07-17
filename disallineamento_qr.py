@@ -403,7 +403,11 @@ def _build_robot_events_table() -> tuple[List[Dict[str, Any]], List[Dict[str, st
 
     unique_dates = [
         {"key": date_key, "label": all_dates[date_key]}
-        for date_key in sorted(all_dates.keys(), key=lambda value: _parse_date(value) or datetime.max)
+        for date_key in sorted(
+            all_dates.keys(),
+            key=lambda value: _parse_date(value) or datetime.min,
+            reverse=True,
+        )
     ]
 
     robot_rows: List[Dict[str, Any]] = []
@@ -489,7 +493,7 @@ def disallineamento_qr_page():
 
     return render_template(
         "disallineamentoQr.html",
-        title="Disallineamento QR",
+        title="Timeline eventi",
         now=datetime.now(),
         robot_rows=robot_rows,
         unique_dates=unique_dates,

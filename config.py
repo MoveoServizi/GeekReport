@@ -24,6 +24,7 @@ APP_BASE_DIR = Path(__file__).resolve().parent
 
 REPORT_BASE_DIR = Path(r"C:\Users\Administrator\OneDrive - MOVEO SERVIZI - SOCIETA' PER AZIONI\Ufficio Progetti - Archivio Progetti\Clienti\002 - Medicair\002_02 - Manutenzione impianto P800\REPORT_APP")
 REPORT_EXCEL_PATH = REPORT_BASE_DIR / "Incidenti_robot.xlsx"
+ROBOT_VERSION_PATH = REPORT_BASE_DIR / "robotVersion.xlsx"
 
 REPORT_INFO_IMPIANTO_DIR = REPORT_BASE_DIR / "INFO_IMPIANTO"
 INFO_IMPIANTO_INDEX_CACHE_PATH = REPORT_INFO_IMPIANTO_DIR / "00_indice_info_impianto.xlsx"

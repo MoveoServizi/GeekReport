@@ -45,6 +45,25 @@ def _normalize_str(v: Any) -> str:
     return str(v).strip()
 
 
+def _parse_report_datetime(data: str, ora: str) -> Optional[datetime]:
+    """Converte data e ora Excel accettando orari con o senza secondi."""
+    value = f"{_normalize_str(data)} {_normalize_str(ora)}".strip()
+    formats = (
+        "%d/%m/%Y %H:%M:%S",
+        "%d/%m/%Y %H:%M",
+        "%d/%m/%Y",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%d",
+    )
+    for fmt in formats:
+        try:
+            return datetime.strptime(value, fmt)
+        except ValueError:
+            continue
+    return None
+
+
 def _truncate_preview(text: str, max_chars: int = 160) -> str:
     t = _normalize_str(text).replace("\r", "\n")
     t = " ".join(t.split())
@@ -240,12 +259,9 @@ def _read_excel_rows(limit: int = 5000) -> List[Dict[str, Any]]:
 
     wb.close()
 
-    def _sort_key(x: Dict[str, Any]) -> Tuple[int, str]:
-        try:
-            dt = datetime.strptime(f"{x.get('data', '')} {x.get('ora', '')}", "%d/%m/%Y %H:%M")
-            return (0, dt.isoformat())
-        except Exception:
-            return (1, f"{int(x.get('id', 0)):010d}")
+    def _sort_key(x: Dict[str, Any]) -> Tuple[datetime, int]:
+        dt = _parse_report_datetime(x.get("data", ""), x.get("ora", ""))
+        return (dt or datetime.min, int(x.get("id", 0)))
 
     rows.sort(key=_sort_key, reverse=True)
     return rows

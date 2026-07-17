@@ -89,6 +89,15 @@
       font-size:18px;
       font-weight:900;
     }
+    .pillValue.technical{
+      font-size:14px;
+      line-height:1.45;
+      overflow-wrap:anywhere;
+    }
+    .technicalSummary{
+      grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));
+      margin-bottom:0;
+    }
     .inlineSmall{
       font-size:13px;
       color:var(--muted);
@@ -268,6 +277,30 @@
           <span class="pillValue {% if robot.is_removed %}dangerText{% endif %}">{{ robot.status_label }}</span>
         </div>
       </div>
+
+      {% if robot_version %}
+        <div class="section">
+          <div class="sectionTitle">Dati tecnici da robotVersion.xlsx</div>
+          <div class="summary technicalSummary">
+            <div class="pill">
+              <span class="pillLabel">Versione sistema Linux</span>
+              <span class="pillValue technical">{{ robot_version.system_version or "—" }}</span>
+            </div>
+            <div class="pill">
+              <span class="pillLabel">Versione tecnica</span>
+              <span class="pillValue technical">{{ robot_version.technical_version or "—" }}</span>
+            </div>
+            <div class="pill">
+              <span class="pillLabel">Ultimo intervento registrato</span>
+              <span class="pillValue technical">{{ robot_version.last_intervention or "—" }}</span>
+            </div>
+            <div class="pill">
+              <span class="pillLabel">Cambio MCU</span>
+              <span class="pillValue technical">{{ robot_version.mcu_change or "Nessun cambio registrato" }}</span>
+            </div>
+          </div>
+        </div>
+      {% endif %}
 
       <div class="section">
         <div class="sectionTitle">Tabella 1 · Pezzi sostituiti</div>

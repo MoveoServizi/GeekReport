@@ -15,6 +15,7 @@ from config import (
     INFO_IMPIANTO_CACHE_MANIFEST_PATH,
     INFO_IMPIANTO_INDEX_CACHE_PATH,
     REPORT_INFO_IMPIANTO_DIR,
+    ROBOT_VERSION_PATH,
 )
 from consulta_report import _read_excel_rows
 
@@ -28,21 +29,21 @@ CACHE_VERSION = 1
 CACHE_LOCK = threading.RLock()
 
 ROBOT_REGISTRY: List[Dict[str, str]] = [
-    {"id": "16278", "full_id": "1216278", "ip": "10.1.70.57/24", "label": "Robot 16278"},
-    {"id": "16279", "full_id": "1216279", "ip": "10.1.70.55/24", "label": "Robot 16279"},
-    {"id": "16292", "full_id": "1216292", "ip": "10.1.70.60/24", "label": "Robot 16292"},
-    {"id": "16294", "full_id": "1216294", "ip": "10.1.70.62/24", "label": "Robot 16294"},
-    {"id": "16302", "full_id": "1216302", "ip": "10.1.70.53/24", "label": "Robot 16302"},
-    {"id": "16306", "full_id": "1216306", "ip": "10.1.70.56/24", "label": "Robot 16306"},
-    {"id": "16313", "full_id": "1216313", "ip": "10.1.70.54/24", "label": "Robot 16313"},
-    {"id": "16314", "full_id": "1216314", "ip": "10.1.70.51/24", "label": "Robot 16314"},
-    {"id": "16325", "full_id": "1216325", "ip": "10.1.70.61/24", "label": "Robot 16325"},
-    {"id": "16337", "full_id": "1216337", "ip": "10.1.70.52/24", "label": "Robot 16337"},
-    {"id": "16339", "full_id": "1216339", "ip": "10.1.70.63/24", "label": "Robot 16339"},
-    {"id": "16340", "full_id": "1216340", "ip": "10.1.70.64/24", "label": "Robot 16340"},
-    {"id": "16348", "full_id": "1216348", "ip": "10.1.70.58/24", "label": "Robot 16348"},
-    {"id": "16349", "full_id": "1216349", "ip": "10.1.70.50/24", "label": "Robot 16349"},
-    {"id": "16350", "full_id": "1216350", "ip": "10.1.70.59/24", "label": "Robot 16350"},
+    {"id": "16278", "full_id": "1216278", "ip": "10.1.70.57", "label": "Robot 16278"},
+    {"id": "16279", "full_id": "1216279", "ip": "10.1.70.55", "label": "Robot 16279"},
+    {"id": "16292", "full_id": "1216292", "ip": "10.1.70.60", "label": "Robot 16292"},
+    {"id": "16294", "full_id": "1216294", "ip": "10.1.70.62", "label": "Robot 16294"},
+    {"id": "16302", "full_id": "1216302", "ip": "10.1.70.53", "label": "Robot 16302"},
+    {"id": "16306", "full_id": "1216306", "ip": "10.1.70.56", "label": "Robot 16306"},
+    {"id": "16313", "full_id": "1216313", "ip": "10.1.70.54", "label": "Robot 16313"},
+    {"id": "16314", "full_id": "1216314", "ip": "10.1.70.51", "label": "Robot 16314"},
+    {"id": "16325", "full_id": "1216325", "ip": "10.1.70.61", "label": "Robot 16325"},
+    {"id": "16337", "full_id": "1216337", "ip": "10.1.70.52", "label": "Robot 16337"},
+    {"id": "16339", "full_id": "1216339", "ip": "10.1.70.63", "label": "Robot 16339"},
+    {"id": "16340", "full_id": "1216340", "ip": "10.1.70.64", "label": "Robot 16340"},
+    {"id": "16348", "full_id": "1216348", "ip": "10.1.70.58", "label": "Robot 16348"},
+    {"id": "16349", "full_id": "1216349", "ip": "10.1.70.50", "label": "Robot 16349"},
+    {"id": "16350", "full_id": "1216350", "ip": "10.1.70.59", "label": "Robot 16350"},
 ]
 
 HARDWARE_ITEMS: List[Dict[str, str]] = [
@@ -227,6 +228,40 @@ def _get_robot(robot_id: str) -> Optional[Dict[str, str]]:
         if robot["id"] == key or robot["full_id"] == key:
             return robot
     return None
+
+
+def _read_robot_version_data(robot: Dict[str, str]) -> Dict[str, str]:
+    """Legge i dati tecnici del robot dal file robotVersion.xlsx."""
+    if not ROBOT_VERSION_PATH.exists() or not ROBOT_VERSION_PATH.is_file():
+        return {}
+
+    target_ids = {
+        _normalize_str(robot.get("id")),
+        _normalize_str(robot.get("full_id")),
+    }
+
+    try:
+        wb = load_workbook(ROBOT_VERSION_PATH, data_only=True, read_only=True)
+        try:
+            ws = wb["Robot"] if "Robot" in wb.sheetnames else wb.active
+            for row in ws.iter_rows(min_row=2, values_only=True):
+                if not row or _normalize_str(row[0]) not in target_ids:
+                    continue
+
+                values = list(row) + [None] * max(0, 6 - len(row))
+                return {
+                    "system_version": _normalize_str(values[1]),
+                    "technical_version": _normalize_str(values[2]),
+                    "ip": _clean_ip(values[3]),
+                    "last_intervention": _normalize_str(values[4]),
+                    "mcu_change": _normalize_str(values[5]),
+                }
+        finally:
+            wb.close()
+    except Exception as exc:
+        print(f"[InfoImpianto] Lettura robotVersion.xlsx fallita: {exc}")
+
+    return {}
 
 
 def _get_component(component_slug: str) -> Optional[Dict[str, Any]]:
@@ -1120,6 +1155,7 @@ def info_impianto_robot_detail(robot_id: str):
         abort(404)
 
     robot_ids = [r["id"] for r in ROBOT_REGISTRY]
+    robot_version = _read_robot_version_data(robot)
 
     cached_robot = _read_robot_cache(robot)
     if cached_robot:
@@ -1132,6 +1168,7 @@ def info_impianto_robot_detail(robot_id: str):
             manutenzioni=cached_robot["manutenzioni"],
             incidenti=cached_robot["incidenti"],
             related_count=cached_robot["related_count"],
+            robot_version=robot_version,
         )
 
     related_rows = _get_related_rows_for_robot(robot)
@@ -1147,6 +1184,7 @@ def info_impianto_robot_detail(robot_id: str):
         manutenzioni=tables["manutenzioni"],
         incidenti=tables["incidenti"],
         related_count=tables["related_count"],
+        robot_version=robot_version,
     )
 
 

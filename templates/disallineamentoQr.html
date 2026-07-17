@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{{ title or "Disallineamento QR" }}</title>
+  <title>{{ title or "Timeline eventi" }}</title>
   <link rel="icon" href="{{ url_for('static', filename='img/CUBO.png') }}">
   <link rel="shortcut icon" href="{{ url_for('static', filename='img/CUBO.png') }}">
   <style>
@@ -475,7 +475,7 @@
       <img class="logo" src="{{ url_for('static', filename='img/CUBO.png') }}" alt="Logo">
       <div class="header-text">
         <h1>{{ title }}</h1>
-        <p class="sub">Timeline eventi per robot, dal giorno zero a oggi.</p>
+        <p class="sub">Cronologia degli eventi per robot, dai più recenti ai più vecchi.</p>
       </div>
     </div>
 
@@ -495,7 +495,7 @@
     {% if robot_rows %}
       <div class="section">
         <div class="section-title">Timeline eventi</div>
-        <p class="section-hint">La sequenza è ordinata cronologicamente dal primo evento disponibile. Clic sul nome robot per aprire la scheda robot. Clic su una chip evento per vedere il dettaglio. Doppio click per aprire direttamente il report collegato.</p>
+        <p class="section-hint">Gli eventi più recenti sono a sinistra, quelli più vecchi a destra. Clic sul nome robot per aprire la scheda robot. Clic su una chip evento per vedere il dettaglio. Doppio click per aprire direttamente il report collegato.</p>
         <div class="table-container">
           <table>
             <thead>
