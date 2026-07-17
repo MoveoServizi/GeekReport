@@ -7,14 +7,14 @@ from typing import Any, Dict, List, Optional
 from flask import Blueprint, jsonify, render_template, request
 from openpyxl import load_workbook
 
-from config import REPORT_BASE_DIR
+from config import REPORT_BASE_DIR, REPORT_EXCEL_PATH
 from log_utils import log_activity
 
 
 disallineamento_qr_bp = Blueprint("disallineamento_qr", __name__)
 
 REPORT_DIR = REPORT_BASE_DIR
-EXCEL_PATH = REPORT_DIR / "Incidenti_robot.xlsx"
+EXCEL_PATH = REPORT_EXCEL_PATH
 
 ROBOT_IDS = [
     "16278", "16279", "16292", "16294", "16302", "16306",

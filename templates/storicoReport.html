@@ -15,7 +15,7 @@
       --border:rgba(255,255,255,.10);
 
       --cat-incidente:#f6c23e;
-      --cat-dissalineato-qr:#78c800;
+      --cat-disallineato-qr:#78c800;
       --cat-incidente-grave:#ea4335;
       --cat-software:#f71cd9;
       --cat-hardware:#d501ff;
@@ -153,7 +153,7 @@
     }
 
     .cat-incidente{ border-left-color:var(--cat-incidente); }
-    .cat-dissalineato-qr{ border-left-color:var(--cat-dissalineato-qr); }
+    .cat-disallineato-qr{ border-left-color:var(--cat-disallineato-qr); }
     .cat-incidente-grave{ border-left-color:var(--cat-incidente-grave); }
     .cat-software{ border-left-color:var(--cat-software); }
     .cat-hardware{ border-left-color:var(--cat-hardware); }
@@ -318,7 +318,7 @@
         const v = String(cat || "").trim().toLowerCase();
 
         if(v === "incidente") return "cat-incidente";
-        if(v === "dissalineato qr / perso") return "cat-dissalineato-qr";
+        if(v === "disallineato qr / perso" || v === "dissalineato qr / perso") return "cat-disallineato-qr";
         if(v === "incidente grave") return "cat-incidente-grave";
         if(v === "problema software") return "cat-software";
         if(v === "problema hardware") return "cat-hardware";

@@ -15,7 +15,7 @@
       --border:rgba(255,255,255,.10);
 
       --cat-incidente:#f6c23e;
-      --cat-dissalineato-qr:#78c800;
+      --cat-disallineato-qr:#78c800;
       --cat-incidente-grave:#ea4335;
       --cat-software:#f71cd9;
       --cat-hardware:#d501ff;
@@ -134,7 +134,7 @@
     }
 
     .cat-incidente{ border-left-color:var(--cat-incidente); }
-    .cat-dissalineato-qr{ border-left-color:var(--cat-dissalineato-qr); }
+    .cat-disallineato-qr{ border-left-color:var(--cat-disallineato-qr); }
     .cat-incidente-grave{ border-left-color:var(--cat-incidente-grave); }
     .cat-software{ border-left-color:var(--cat-software); }
     .cat-hardware{ border-left-color:var(--cat-hardware); }
@@ -187,7 +187,7 @@
     }
 
     .dot-incidente{ background:var(--cat-incidente); }
-    .dot-dissalineato-qr{ background:var(--cat-dissalineato-qr); }
+    .dot-disallineato-qr{ background:var(--cat-disallineato-qr); }
     .dot-incidente-grave{ background:var(--cat-incidente-grave); }
     .dot-software{ background:var(--cat-software); }
     .dot-hardware{ background:var(--cat-hardware); }
@@ -625,7 +625,7 @@
         <div class="field">
           <label for="fCategoria">Categoria</label>
           <select id="fCategoria" class="select">
-            <option value="Dissalineato Qr / Perso">Dissalineato Qr / Perso</option>
+            <option value="Disallineato QR / Perso">Disallineato QR / Perso</option>
             <option value="Incidente">Incidente</option>
             <option value="Incidente Grave">Incidente Grave</option>
             <option value="Problema Software">Problema Software</option>
@@ -904,8 +904,8 @@
     function categoriaInfo(value){
       const v = String(value || "").trim().toLowerCase();
 
-      if(v === "dissalineato qr / perso"){
-        return { heroClass: "cat-dissalineato-qr", dotClass: "dot-dissalineato-qr", label: "Dissalineato Qr / Perso" };
+      if(v === "disallineato qr / perso" || v === "dissalineato qr / perso"){
+        return { heroClass: "cat-disallineato-qr", dotClass: "dot-disallineato-qr", label: "Disallineato QR / Perso" };
       }
       if(v === "incidente"){
         return { heroClass: "cat-incidente", dotClass: "dot-incidente", label: "Incidente" };
@@ -933,7 +933,7 @@
 
       hero.classList.remove(
         "cat-incidente",
-        "cat-dissalineato-qr",
+        "cat-disallineato-qr",
         "cat-incidente-grave",
         "cat-software",
         "cat-hardware",
@@ -953,7 +953,7 @@
 
       const rows = [
         ["ID", r.id],
-        ["Categoria", r.categoria || "—"],
+        ["Categoria", categoriaInfo(r.categoria).label || "—"],
         ["Titolo", r.titolo || "—"],
         ["Robot", r.robot || "—"],
         ["Zona", r.zona || "—"],
@@ -1055,7 +1055,7 @@
 
     function fillEditForm(r){
       formEdit.titolo.value = r.titolo || "";
-      formEdit.categoria.value = r.categoria || "Altro";
+      formEdit.categoria.value = categoriaInfo(r.categoria).label || "Altro";
       formEdit.robot.value = r.robot || "";
       formEdit.zona.value = r.zona || "";
       formEdit.scaffale.value = r.scaffale || "";

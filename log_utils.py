@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent
-LOGS_DIR = BASE_DIR / "logs"
+from config import ACTIVITY_LOG_FILE, LOGS_DIR
+
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
-LOG_PATH = LOGS_DIR / "activity.log"
+LOG_PATH = ACTIVITY_LOG_FILE
 
 logger = logging.getLogger("medicair_activity")
 logger.setLevel(logging.INFO)

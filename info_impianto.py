@@ -11,15 +11,19 @@ from flask import Blueprint, abort, render_template, request
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 
-from config import REPORT_INFO_IMPIANTO_DIR
+from config import (
+    INFO_IMPIANTO_CACHE_MANIFEST_PATH,
+    INFO_IMPIANTO_INDEX_CACHE_PATH,
+    REPORT_INFO_IMPIANTO_DIR,
+)
 from consulta_report import _read_excel_rows
 
 
 info_impianto_bp = Blueprint("info_impianto", __name__)
 
 INFO_IMPIANTO_DIR = REPORT_INFO_IMPIANTO_DIR
-INDEX_CACHE_PATH = INFO_IMPIANTO_DIR / "00_indice_info_impianto.xlsx"
-CACHE_MANIFEST_PATH = INFO_IMPIANTO_DIR / "_cache_manifest.json"
+INDEX_CACHE_PATH = INFO_IMPIANTO_INDEX_CACHE_PATH
+CACHE_MANIFEST_PATH = INFO_IMPIANTO_CACHE_MANIFEST_PATH
 CACHE_VERSION = 1
 CACHE_LOCK = threading.RLock()
 

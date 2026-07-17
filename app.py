@@ -13,10 +13,10 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from flask import Flask, render_template, redirect, request, session, url_for
 
+from config import CREDENTIALS_FILE
 from log_utils import log_activity
 from report_incidente import report_incidente_bp
 from consulta_report import consulta_report_bp
@@ -24,8 +24,6 @@ from info_impianto import ensure_info_impianto_cache, info_impianto_bp
 from disallineamento_qr import disallineamento_qr_bp
 
 
-BASE_DIR = Path(__file__).resolve().parent
-CREDENTIALS_FILE = BASE_DIR / "credentials.txt"
 AUTH_ENABLED = False  # Imposta True per abilitare il login, False per bypassare l'autenticazione
 #Operatore:ReportGeek --> http://localhost:3570/MedicairGeek/quick-login?token=T3BlcmF0b3JlOlJlcG9ydEdlZWs=  
 LOGIN_EXEMPT = [

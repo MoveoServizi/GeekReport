@@ -8,10 +8,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Union
 
-from config import LATEX_PATH
+from config import (
+    APP_BASE_DIR,
+    LATEX_LOGO_PATH,
+    LATEX_TEMPLATES_DIR,
+    LATEX_TMP_DIR,
+    PDFLATEX_CMD,
+)
 
 
-DEFAULT_PDFLATEX_CMD = str(Path(LATEX_PATH) / "pdflatex.exe")
+DEFAULT_PDFLATEX_CMD = str(PDFLATEX_CMD)
 
 
 @dataclass
@@ -41,14 +47,16 @@ class LatexReportManager:
         base_dir: Optional[Path] = None,
         templates_dir: Optional[Path] = None,
         tmp_dir: Optional[Path] = None,
+        logo_path: Optional[Path] = None,
         pdflatex_cmd: Optional[str] = None,
         compile_passes: int = 2,
         keep_temp_on_error: bool = True,
         compile_timeout: int = 120,
     ):
-        self.base_dir = base_dir or Path(__file__).resolve().parent
-        self.templates_dir = templates_dir or (self.base_dir / "latex" / "templates")
-        self.tmp_dir = tmp_dir or (self.base_dir / "latex" / "tmp")
+        self.base_dir = base_dir or APP_BASE_DIR
+        self.templates_dir = templates_dir or LATEX_TEMPLATES_DIR
+        self.tmp_dir = tmp_dir or LATEX_TMP_DIR
+        self.logo_path = logo_path or LATEX_LOGO_PATH
 
         self.pdflatex_cmd = pdflatex_cmd or DEFAULT_PDFLATEX_CMD
         self.compile_passes = max(1, int(compile_passes))
@@ -164,7 +172,7 @@ class LatexReportManager:
         return path
 
     def _copy_assets(self, build_dir: Path) -> None:
-        src_logo = self.base_dir / "static" / "img" / "LOGO.png"
+        src_logo = self.logo_path
         dst_img_dir = build_dir / "img"
         dst_img_dir.mkdir(parents=True, exist_ok=True)
 
@@ -431,7 +439,7 @@ def cleanup_latex_tmp() -> int:
     Svuota completamente la cartella latex/tmp.
     Ritorna il numero di elementi eliminati.
     """
-    tmp_dir = Path(__file__).resolve().parent / "latex" / "tmp"
+    tmp_dir = LATEX_TMP_DIR
     if not tmp_dir.exists() or not tmp_dir.is_dir():
         return 0
 

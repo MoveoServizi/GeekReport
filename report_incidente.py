@@ -12,7 +12,7 @@ from flask import Blueprint, jsonify, render_template, request, abort, session
 from openpyxl import Workbook, load_workbook
 from werkzeug.utils import secure_filename
 
-from config import DESTINATARI,DESTINATARI_EVENTI_RILIEVO, REPORT_BASE_DIR
+from config import DESTINATARI, DESTINATARI_EVENTI_RILIEVO, REPORT_BASE_DIR, REPORT_EXCEL_PATH
 from email_sender import EmailSender
 from log_utils import log_activity
 from modelli_latex import cleanup_latex_tmp, crea_report
@@ -23,10 +23,9 @@ from modelli_latex import cleanup_latex_tmp, crea_report
 # =====================
 
 APP_TITLE = "Report Medicair - Incidenti Robot"
-BASE_DIR = Path(__file__).resolve().parent
 
 REPORT_DIR = REPORT_BASE_DIR
-EXCEL_PATH = REPORT_DIR / "Incidenti_robot.xlsx"
+EXCEL_PATH = REPORT_EXCEL_PATH
 
 ALLOWED_EXT = {
     "jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "tiff",
@@ -37,7 +36,7 @@ ALLOWED_EXT = {
 MAX_TITOLO_LEN = 30
 
 CATEGORIE_LIST = [
-    "Dissalineato Qr / Perso",
+    "Disallineato QR / Perso",
     "Incidente",
     "Incidente Grave",
     "Problema Software",
@@ -68,7 +67,7 @@ ZONA_LIST = [
     "Corridoi",
     "Station 1",
     "Station 2",
-    "station 3",
+    "Station 3",
     "Manutenzione",
     "Altro",
 ]

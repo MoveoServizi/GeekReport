@@ -17,14 +17,14 @@ from typing import Any, Dict, List
 from flask import Blueprint, render_template, request, jsonify
 from openpyxl import load_workbook
 
-from config import REPORT_BASE_DIR
+from config import REPORT_BASE_DIR, REPORT_EXCEL_PATH
 from log_utils import log_activity
 
 
 disallineamento_qr_bp = Blueprint("disallineamento_qr", __name__)
 
 REPORT_DIR = REPORT_BASE_DIR
-EXCEL_PATH = REPORT_DIR / "Incidenti_robot.xlsx"
+EXCEL_PATH = REPORT_EXCEL_PATH
 
 # Registro dei robot
 ROBOT_IDS = ["16278", "16279", "16292", "16294", "16302", "16306", 
@@ -70,7 +70,7 @@ def _categorize_event(categoria: str, titolo: str, parti_coinvolte: str) -> str 
     parti_lower = _normalize_str(parti_coinvolte).lower()
     
     # Disallineamento QR
-    if "dissalineato" in categoria_lower and "qr" in categoria_lower:
+    if ("disallineato" in categoria_lower or "dissalineato" in categoria_lower) and "qr" in categoria_lower:
         return EVENT_TYPE_QR
     
     # Interventi di manutenzione
@@ -79,7 +79,7 @@ def _categorize_event(categoria: str, titolo: str, parti_coinvolte: str) -> str 
         if "batteria" in titolo_lower or "batteria" in parti_lower:
             return EVENT_TYPE_BAT
         # Firmware Update
-        if "firm" in titolo_lower or "firm" in parti_lower or "firmare" in titolo_lower:
+        if "firm" in titolo_lower or "firm" in parti_lower or "firmware" in titolo_lower:
             return EVENT_TYPE_FW
         # Cambio MCU
         if "scheda madre" in titolo_lower or "scheda madre" in parti_lower or "mcu" in titolo_lower or "mcu" in parti_lower:

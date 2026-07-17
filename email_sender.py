@@ -8,15 +8,16 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import Dict, List, Optional, Union, Any
 
+from config import EMAIL_LOG_DIR, EMAIL_LOG_FILE, EMAIL_TEMPLATES_JSON_PATH
+
 
 # =========================
 # PATH BASE (robusto con PM2)
 # =========================
-BASE_DIR = Path(__file__).resolve().parent
-LOG_DIR = BASE_DIR / "logs" / "email"
-LOG_FILE = LOG_DIR / "email_log.jsonl"
+LOG_DIR = EMAIL_LOG_DIR
+LOG_FILE = EMAIL_LOG_FILE
 
-TEMPLATES_JSON_PATH = BASE_DIR / "templates" / "email_templates.json"
+TEMPLATES_JSON_PATH = EMAIL_TEMPLATES_JSON_PATH
 
 
 # =========================

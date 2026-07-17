@@ -9,15 +9,14 @@ import zipfile
 from flask import Blueprint, jsonify, render_template, request, abort, send_from_directory, send_file, session
 from openpyxl import load_workbook
 
-from config import REPORT_BASE_DIR
+from config import REPORT_BASE_DIR, REPORT_EXCEL_PATH
 from log_utils import log_activity
 
 
 consulta_report_bp = Blueprint("consulta_report", __name__)
 
-BASE_DIR = Path(__file__).resolve().parent
 REPORT_DIR = REPORT_BASE_DIR
-EXCEL_PATH = REPORT_DIR / "Incidenti_robot.xlsx"
+EXCEL_PATH = REPORT_EXCEL_PATH
 
 # Estensioni media
 IMG_EXT = {"jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "tiff"}
