@@ -679,6 +679,11 @@
           <input id="fRisoluzione" class="input">
         </div>
 
+        <div class="field">
+          <label for="fRedattoDa">Redatto da</label>
+          <input id="fRedattoDa" class="input">
+        </div>
+
 
       </div>
 
@@ -1064,6 +1069,7 @@
       formEdit.errore.value = r.errore || "";
       formEdit.rimosso.value = (r.rimosso || "no").toLowerCase() === "si" ? "si" : "no";
       formEdit.risoluzione.value = r.risoluzione || "";
+      formEdit.redatto_da.value = r.redatto_da || "";
       formEdit.note.value = r.note || "";
     }
 
@@ -1172,6 +1178,7 @@
         fd.append("errore", formEdit.errore.value.trim());
         fd.append("rimosso", formEdit.rimosso.value.trim());
         fd.append("risoluzione", formEdit.risoluzione.value.trim());
+        fd.append("redatto_da", formEdit.redatto_da.value.trim());
         fd.append("note", formEdit.note.value.trim());
         fd.append("_regenerate_pdf", "true");
 

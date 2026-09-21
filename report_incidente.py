@@ -484,6 +484,7 @@ def regenerate_report_pdf(report_id: int) -> dict[str, Any]:
         errore = safe_cell_str(report.get("errore"))
         rimosso = safe_cell_str(report.get("rimosso"))
         risoluzione = safe_cell_str(report.get("risoluzione"))
+        redatto_da = safe_cell_str(report.get("redatto_da"))
         descrizione = safe_cell_str(report.get("note"))
         data_update1 = safe_cell_str(report.get("data_update1"))
         update1 = safe_cell_str(report.get("update1"))
@@ -508,6 +509,7 @@ def regenerate_report_pdf(report_id: int) -> dict[str, Any]:
             "Errore": errore,
             "Rimosso": rimosso,
             "Risoluzione": risoluzione,
+            "RedattoDa": redatto_da,
             "Descrizione": descrizione,
             "DataUpdate1": data_update1,
             "Update1": update1,
@@ -1215,6 +1217,7 @@ def edit_report(report_id: int):
             "note",
             "rimosso",
             "risoluzione",
+            "redatto_da",
             "data_update1",
             "update1",
             "data_update2",

@@ -170,7 +170,7 @@ def _read_excel_rows(limit: int = 5000) -> List[Dict[str, Any]]:
     """
     Header attesi:
     id, data, ora, Categoria, Titolo, robot, scaffale, cella, zona,
-    luci robot, errore, note, rimosso, risoluzione,
+    luci robot, errore, note, rimosso, risoluzione, redatto_da,
     data_update1, update1, data_update2, update2, codice, sostituito,
     sostituito_qr_scaffale, sostituito_qr_cella, parti_coinvolte
     """
@@ -209,6 +209,7 @@ def _read_excel_rows(limit: int = 5000) -> List[Dict[str, Any]]:
         note = _normalize_str(_cell_from_row(r, header_map, "note"))
         rimosso = _normalize_str(_cell_from_row(r, header_map, "rimosso"))
         risoluzione = _normalize_str(_cell_from_row(r, header_map, "risoluzione"))
+        redatto_da = _normalize_str(_cell_from_row(r, header_map, "redatto_da"))
 
         data_update1 = _normalize_str(_cell_from_row(r, header_map, "data_update1"))
         update1 = _normalize_str(_cell_from_row(r, header_map, "update1"))
@@ -241,6 +242,7 @@ def _read_excel_rows(limit: int = 5000) -> List[Dict[str, Any]]:
                 "note_preview": _truncate_preview(note),
                 "rimosso": rimosso,
                 "risoluzione": risoluzione,
+                "redatto_da": redatto_da,
                 "data_update1": data_update1,
                 "update1": update1,
                 "data_update2": data_update2,
@@ -381,6 +383,7 @@ def api_get_report(report_id: int):
                 "note": item["note"],
                 "rimosso": item["rimosso"],
                 "risoluzione": item["risoluzione"],
+                "redatto_da": item.get("redatto_da", ""),
                 "data_update1": item["data_update1"],
                 "update1": item["update1"],
                 "data_update2": item["data_update2"],
