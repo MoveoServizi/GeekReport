@@ -1,0 +1,124 @@
+{% if timeline_row %}
+  <style>
+    .entityTimeline{
+      margin:18px 0 24px;
+      border:1px solid rgba(124,196,255,.20);
+      border-radius:16px;
+      background:rgba(124,196,255,.045);
+      overflow:hidden;
+    }
+    .entityTimelineSummary{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:14px;
+      min-height:66px;
+      padding:14px 16px;
+      cursor:pointer;
+      list-style:none;
+    }
+    .entityTimelineSummary::-webkit-details-marker{ display:none; }
+    .entityTimelineSummary::after{
+      content:'›';
+      color:#7cc4ff;
+      font-size:26px;
+      line-height:1;
+      transform:rotate(90deg);
+      transition:transform .16s ease;
+    }
+    .entityTimeline[open] .entityTimelineSummary::after{ transform:rotate(-90deg); }
+    .entityTimelineTitle{ display:block; color:#e8eef6; font-size:15px; font-weight:900; }
+    .entityTimelineMeta{ display:block; margin-top:4px; color:#9fb0c0; font-size:11px; }
+    .entityTimelineBody{ position:relative; padding:2px 14px 16px 30px; }
+    .entityTimelineBody::before{
+      content:'';
+      position:absolute;
+      top:8px;
+      bottom:24px;
+      left:20px;
+      width:2px;
+      background:rgba(124,196,255,.16);
+    }
+    .entityTimelineEvent{
+      --timeline-color:#64748b;
+      position:relative;
+      display:grid;
+      grid-template-columns:1fr auto;
+      gap:5px 10px;
+      margin:0 0 10px;
+      padding:12px;
+      border:1px solid rgba(255,255,255,.09);
+      border-left:4px solid var(--timeline-color);
+      border-radius:13px;
+      background:rgba(255,255,255,.035);
+      color:#e8eef6;
+      text-decoration:none;
+    }
+    .entityTimelineEvent::before{
+      content:'';
+      position:absolute;
+      top:18px;
+      left:-19px;
+      width:8px;
+      height:8px;
+      border:3px solid #0f1620;
+      border-radius:50%;
+      background:var(--timeline-color);
+      box-sizing:content-box;
+    }
+    .entityTimelineEvent:hover{ background:rgba(124,196,255,.08); }
+    .entityTimelineEvent[data-type="qr"]{ --timeline-color:#e74c3c; }
+    .entityTimelineEvent[data-type="fw"],
+    .entityTimelineEvent[data-type="problem_sw"]{ --timeline-color:#3b82f6; }
+    .entityTimelineEvent[data-type="mcu"],
+    .entityTimelineEvent[data-type="problem_hw"]{ --timeline-color:#d97706; }
+    .entityTimelineEvent[data-type="bat"]{ --timeline-color:#2ecc71; }
+    .entityTimelineEvent[data-type="man_ord"]{ --timeline-color:#7cc4ff; }
+    .entityTimelineEvent[data-type="manstra_sw"]{ --timeline-color:#9b59ff; }
+    .entityTimelineEvent[data-type="manstra_hw"]{ --timeline-color:#f08a5d; }
+    .entityTimelineEvent[data-type="incident"]{ --timeline-color:#dc2626; }
+    .entityTimelineDate{ color:#7cc4ff; font-size:11px; font-weight:900; }
+    .entityTimelineChip{
+      padding:3px 7px;
+      border-radius:999px;
+      background:var(--timeline-color);
+      color:#fff;
+      font-size:9px;
+      font-weight:900;
+    }
+    .entityTimelineEventTitle{ grid-column:1 / -1; font-size:13px; font-weight:850; line-height:1.3; }
+    .entityTimelineCategory{ grid-column:1 / -1; color:#9fb0c0; font-size:11px; }
+    .entityTimelineEmpty{ position:relative; padding:14px 8px; color:#9fb0c0; text-align:center; font-size:12px; }
+    @media (min-width:769px){
+      .entityTimelineBody{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:4px 16px 16px; }
+      .entityTimelineBody::before,.entityTimelineEvent::before{ display:none; }
+      .entityTimelineEvent{ margin:0; }
+    }
+  </style>
+
+  <details class="entityTimeline">
+    <summary class="entityTimelineSummary">
+      <span>
+        <span class="entityTimelineTitle">Timeline eventi</span>
+        <span class="entityTimelineMeta">
+          {{ timeline_row.events_count }} eventi · dal più recente al più vecchio
+          {% if timeline_row.latest_date %}· ultimo {{ timeline_row.latest_date }}{% endif %}
+        </span>
+      </span>
+    </summary>
+    <div class="entityTimelineBody">
+      {% if timeline_row.events_desc %}
+        {% for event in timeline_row.events_desc %}
+          <a class="entityTimelineEvent" data-type="{{ event.event_type }}" href="{{ event.report_url or '#' }}">
+            <span class="entityTimelineDate">{{ event.date_short }}</span>
+            <span class="entityTimelineChip">{{ event.label }}</span>
+            <span class="entityTimelineEventTitle">{{ event.titolo }}</span>
+            <span class="entityTimelineCategory">{{ event.detail_category }}</span>
+          </a>
+        {% endfor %}
+      {% else %}
+        <div class="entityTimelineEmpty">Nessun evento registrato.</div>
+      {% endif %}
+    </div>
+  </details>
+{% endif %}

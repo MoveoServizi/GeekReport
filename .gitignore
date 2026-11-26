@@ -23,3 +23,9 @@ report/
 *.xlsx
 logs/email/email_log.jsonl
 latex/tmp/
+
+# Login (utenti con hash password + chiave sessioni)
+utenti.json
+utenti.json.tmp
+.secret_key
+credentials.txt

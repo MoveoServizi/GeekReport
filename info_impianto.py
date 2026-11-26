@@ -1156,6 +1156,8 @@ def info_impianto_robot_detail(robot_id: str):
 
     robot_ids = [r["id"] for r in ROBOT_REGISTRY]
     robot_version = _read_robot_version_data(robot)
+    from disallineamento_qr import get_timeline_row
+    timeline_row = get_timeline_row(robot["id"])
 
     cached_robot = _read_robot_cache(robot)
     if cached_robot:
@@ -1169,6 +1171,7 @@ def info_impianto_robot_detail(robot_id: str):
             incidenti=cached_robot["incidenti"],
             related_count=cached_robot["related_count"],
             robot_version=robot_version,
+            timeline_row=timeline_row,
         )
 
     related_rows = _get_related_rows_for_robot(robot)
@@ -1185,6 +1188,7 @@ def info_impianto_robot_detail(robot_id: str):
         incidenti=tables["incidenti"],
         related_count=tables["related_count"],
         robot_version=robot_version,
+        timeline_row=timeline_row,
     )
 
 
@@ -1193,6 +1197,9 @@ def info_impianto_component_detail(slug: str):
     component = _get_component(slug)
     if not component:
         abort(404)
+
+    from disallineamento_qr import get_timeline_row
+    timeline_row = get_timeline_row(component.get("slug", slug))
 
     section = component.get("section", "")
     if section == "hardware":
@@ -1216,6 +1223,7 @@ def info_impianto_component_detail(slug: str):
             show_qr_table=bool(component_view.get("show_qr_table")),
             network_rows=cached_component.get("network_rows", []),
             section_label=("Hardware" if component_view.get("section") == "hardware" else "Software"),
+            timeline_row=timeline_row,
         )
 
     related_rows = _get_related_rows_for_component(component)
@@ -1232,6 +1240,7 @@ def info_impianto_component_detail(slug: str):
         show_qr_table=bool(component.get("show_qr_table")),
         network_rows=component.get("network_rows", []),
         section_label=("Hardware" if component.get("section") == "hardware" else "Software"),
+        timeline_row=timeline_row,
     )
 
 

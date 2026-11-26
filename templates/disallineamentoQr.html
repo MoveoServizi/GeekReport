@@ -26,7 +26,18 @@
       --color-man-ord: #7cc4ff;
       --color-manstra-sw: #9b59ff;
       --color-manstra-hw: #f08a5d;
+      --color-problem-sw: #3b82f6;
+      --color-problem-hw: #d97706;
+      --color-incident: #dc2626;
+      --color-other: #64748b;
       --color-detail: #5f6f82;
+
+      --mcu-new: #34d399;
+      --mcu-new-bg: rgba(52,211,153,.16);
+      --mcu-mid: #fbbf24;
+      --mcu-mid-bg: rgba(251,191,36,.16);
+      --mcu-old: #fca5a5;
+      --mcu-old-bg: rgba(248,113,113,.16);
 
       font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
     }
@@ -130,6 +141,19 @@
       overflow-x: auto;
     }
 
+    .mobile-timeline,
+    .mobile-timeline-controls {
+      display: none;
+    }
+
+    .entity-kind {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+    }
+
     table {
       width: 100%;
       border-collapse: separate;
@@ -158,8 +182,8 @@
 
     th:first-child {
       text-align: left;
-      min-width: 250px;
-      max-width: 250px;
+      min-width: 92px;
+      max-width: 92px;
       position: sticky;
       left: 0;
       z-index: 7;
@@ -177,35 +201,24 @@
       vertical-align: top;
     }
 
-    tbody tr:nth-child(odd) td {
+    tbody .timeline-row td {
       background: rgba(255,255,255,.01);
     }
 
-    tbody tr:nth-child(even) td {
+    tbody .timeline-row.row-alt td {
       background: rgba(255,255,255,.03);
     }
 
-    tbody tr:hover td {
+    tbody .timeline-row:hover td {
       background: rgba(255,255,255,.06);
-    }
-
-    tbody tr:nth-child(odd) td:first-child {
-      background: var(--row-odd);
-    }
-
-    tbody tr:nth-child(even) td:first-child {
-      background: var(--row-even);
-    }
-
-    tbody tr:hover td:first-child {
-      background: #182232;
     }
 
     td:first-child {
       text-align: left;
       color: var(--accent);
-      min-width: 250px;
-      max-width: 250px;
+      min-width: 92px;
+      max-width: 92px;
+      padding: 6px 8px;
       position: sticky;
       left: 0;
       z-index: 6;
@@ -213,23 +226,180 @@
       box-shadow: 14px 0 24px rgba(0,0,0,.28);
     }
 
-    .robot-first-col {
+    tbody .timeline-row td:first-child {
+      background: var(--row-odd);
+    }
+
+    tbody .timeline-row.row-alt td:first-child {
+      background: var(--row-even);
+    }
+
+    tbody .timeline-row:hover td:first-child {
+      background: #182232;
+    }
+
+    .id-cell {
+      border-left: 3px solid transparent;
+    }
+
+    .id-cell[data-mcu-rank="new"] { border-left-color: var(--mcu-new); }
+    .id-cell[data-mcu-rank="mid"] { border-left-color: var(--mcu-mid); }
+    .id-cell[data-mcu-rank="old"] { border-left-color: var(--mcu-old); }
+
+    .id-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+    }
+
+    .id-value {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      color: var(--accent);
+      font-weight: 900;
+      font-size: 14px;
+      line-height: 1.1;
+      letter-spacing: .2px;
+    }
+
+    .id-caret {
+      color: var(--muted);
+      font-size: 9px;
+      line-height: 1;
+      transition: transform .16s ease;
+    }
+
+    .timeline-row[aria-expanded="true"] .id-caret {
+      color: var(--accent);
+      transform: rotate(180deg);
+    }
+
+    .mcu-chip {
+      display: inline-flex;
+      padding: 1px 5px;
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 6px;
+      background: rgba(255,255,255,.05);
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: -.1px;
+      white-space: nowrap;
+    }
+
+    .mcu-chip[data-mcu-rank="new"] { background: var(--mcu-new-bg); border-color: rgba(52,211,153,.45); color: var(--mcu-new); }
+    .mcu-chip[data-mcu-rank="mid"] { background: var(--mcu-mid-bg); border-color: rgba(251,191,36,.45); color: var(--mcu-mid); }
+    .mcu-chip[data-mcu-rank="old"] { background: var(--mcu-old-bg); border-color: rgba(248,113,113,.45); color: var(--mcu-old); }
+
+    .timeline-row {
+      cursor: pointer;
+    }
+
+    .timeline-row:focus-visible td:first-child {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .robot-detail-row[hidden] {
+      display: none;
+    }
+
+    /* La riga espansa non deve scorrere con la tabella: la cella copre tutte le
+       colonne, ma il pannello resta incollato a sinistra come ampliamento
+       della colonna ID fissa. */
+    tbody tr.robot-detail-row td,
+    tbody tr.robot-detail-row:hover td {
+      position: static;
+      min-width: 0;
+      max-width: none;
+      height: auto;
+      padding: 0;
+      border-right: 0;
+      background: #0b121b;
+      box-shadow: inset 0 1px rgba(124,196,255,.14), inset 0 -1px rgba(124,196,255,.10);
+    }
+
+    .robot-expanded-panel {
+      position: sticky;
+      left: 0;
+      width: min(720px, 86vw, 100%);
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      border-left: 3px solid var(--accent);
+      border-radius: 0 12px 12px 0;
+      background: #131d2b;
+      box-shadow: 10px 0 22px rgba(0,0,0,.35);
+    }
+
+    .mobile-robot-technical {
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .panel-entity-link {
+      align-self: center;
+      margin-left: auto;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 850;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .panel-entity-link:hover { text-decoration: underline; }
+
+    .technical-block {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      align-items: flex-start;
+      min-width: 220px;
     }
 
-    .robot-link {
-      color: var(--accent);
+    .technical-label {
+      color: var(--muted);
+      font-size: 10px;
       font-weight: 900;
-      font-size: 15px;
-      text-decoration: none;
-      line-height: 1.2;
+      letter-spacing: .5px;
+      text-transform: uppercase;
     }
 
-    .robot-link:hover {
-      text-decoration: underline;
+    .technical-block .mcu-chip { align-self: flex-start; }
+
+    .kernel-value {
+      color: #dceeff;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .replacement-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .replacement-badge {
+      display: inline-flex;
+      padding: 4px 9px;
+      border: 1px solid rgba(124,196,255,.18);
+      border-radius: 999px;
+      background: rgba(124,196,255,.10);
+      color: #dceeff;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .technical-empty {
+      color: var(--muted);
+      font-size: 11px;
     }
 
     .meta-badges,
@@ -261,6 +431,10 @@
     .summary-badge.man_ord { background: var(--color-man-ord); }
     .summary-badge.manstra_sw { background: var(--color-manstra-sw); }
     .summary-badge.manstra_hw { background: var(--color-manstra-hw); }
+    .summary-badge.problem_sw { background: var(--color-problem-sw); }
+    .summary-badge.problem_hw { background: var(--color-problem-hw); }
+    .summary-badge.incident { background: var(--color-incident); }
+    .summary-badge.other { background: var(--color-other); }
 
     .side-badge.part {
       background: rgba(255,255,255,.10);
@@ -316,6 +490,22 @@
     .event-dot[data-type="man_ord"] { background-color: var(--color-man-ord); }
     .event-dot[data-type="manstra_sw"] { background-color: var(--color-manstra-sw); }
     .event-dot[data-type="manstra_hw"] { background-color: var(--color-manstra-hw); }
+    .event-dot[data-type="problem_sw"] { background-color: var(--color-problem-sw); }
+    .event-dot[data-type="problem_hw"] { background-color: var(--color-problem-hw); }
+    .event-dot[data-type="incident"] { background-color: var(--color-incident); }
+    .event-dot[data-type="other"] { background-color: var(--color-other); }
+
+    .mobile-event[data-type="qr"] { --event-color: var(--color-qr); }
+    .mobile-event[data-type="fw"] { --event-color: var(--color-fw); }
+    .mobile-event[data-type="mcu"] { --event-color: var(--color-mcu); }
+    .mobile-event[data-type="bat"] { --event-color: var(--color-bat); }
+    .mobile-event[data-type="man_ord"] { --event-color: var(--color-man-ord); }
+    .mobile-event[data-type="manstra_sw"] { --event-color: var(--color-manstra-sw); }
+    .mobile-event[data-type="manstra_hw"] { --event-color: var(--color-manstra-hw); }
+    .mobile-event[data-type="problem_sw"] { --event-color: var(--color-problem-sw); }
+    .mobile-event[data-type="problem_hw"] { --event-color: var(--color-problem-hw); }
+    .mobile-event[data-type="incident"] { --event-color: var(--color-incident); }
+    .mobile-event[data-type="other"] { --event-color: var(--color-other); }
 
     .event-tooltip {
       display: none;
@@ -457,13 +647,189 @@
     }
 
     @media (max-width: 768px) {
-      .table-container { padding: 10px; }
-      table { font-size: 12px; min-width: 1080px; }
-      th, td { padding: 6px 4px; }
-      th:first-child, td:first-child { min-width: 200px; max-width: 200px; }
-      th { max-width: 58px; }
-      .event-dot { min-width: 30px; height: 20px; font-size: 8px; padding: 0 5px; }
-      .event-tooltip { width: 180px; font-size: 10px; }
+      .wrap { width: 100%; padding: 12px 12px 24px; }
+      .top { align-items: flex-start; margin-bottom: 16px; }
+      .logo { width: 46px; height: 46px; border-radius: 12px; }
+      h1 { font-size: 19px; }
+      .section { margin-bottom: 20px; }
+      .section-title { font-size: 14px; margin-bottom: 8px; }
+      .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; font-size: 11px; }
+      .legend-color { width: 12px; height: 12px; }
+      .desktop-timeline { display: block; padding: 8px; }
+      .mobile-timeline-controls,
+      .mobile-timeline { display: none; }
+      table { min-width: 1100px; font-size: 12px; }
+      th, td { padding: 7px 5px; }
+      th:first-child, td:first-child { min-width: 84px; max-width: 84px; }
+      th { max-width: 62px; }
+      .robot-expanded-panel { width: min(520px, 92vw); gap: 12px; padding: 10px 12px; }
+      .robot-expanded-panel .technical-block { min-width: 0; }
+      .panel-entity-link { margin-left: 0; }
+      .event-dot { min-width: 32px; height: 22px; padding: 0 6px; font-size: 9px; }
+
+      .mobile-timeline-controls {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        margin: 0 -4px 12px;
+        padding: 8px 4px;
+        background: rgba(11,15,20,.94);
+        backdrop-filter: blur(10px);
+      }
+
+      .mobile-timeline-controls label {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .4px;
+        text-transform: uppercase;
+      }
+
+      .mobile-entity-select {
+        width: 100%;
+        min-height: 46px;
+        padding: 10px 38px 10px 12px;
+        border: 1px solid rgba(124,196,255,.28);
+        border-radius: 13px;
+        background: #121b27;
+        color: var(--text);
+        font: inherit;
+        font-weight: 800;
+      }
+
+      .mobile-entity-card {
+        margin-bottom: 10px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: linear-gradient(180deg, rgba(255,255,255,.03), transparent 60%), var(--card);
+        overflow: clip;
+        box-shadow: 0 10px 28px rgba(0,0,0,.24);
+        scroll-margin-top: 78px;
+      }
+
+      .mobile-entity-card[open] {
+        border-color: rgba(124,196,255,.28);
+      }
+
+      .mobile-entity-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 66px;
+        padding: 12px 14px;
+        cursor: pointer;
+        list-style: none;
+      }
+
+      .mobile-entity-summary::-webkit-details-marker { display: none; }
+      .mobile-entity-summary::after {
+        content: '›';
+        flex: 0 0 auto;
+        color: var(--accent);
+        font-size: 24px;
+        line-height: 1;
+        transform: rotate(90deg);
+        transition: transform .16s ease;
+      }
+      .mobile-entity-card[open] .mobile-entity-summary::after { transform: rotate(-90deg); }
+      .mobile-overview-card .mobile-entity-summary { cursor: default; }
+      .mobile-overview-card .mobile-entity-summary::after { display: none; }
+      .mobile-entity-name { display: block; color: var(--text); font-size: 15px; font-weight: 900; }
+      .mobile-entity-meta { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+
+      .mobile-event-list {
+        position: relative;
+        padding: 2px 12px 14px 26px;
+      }
+
+      .mobile-robot-technical {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        gap: 12px;
+        margin: 2px 0 12px;
+        padding: 12px;
+        border: 1px solid rgba(124,196,255,.14);
+        border-radius: 13px;
+        background: rgba(124,196,255,.055);
+      }
+
+      .mobile-robot-technical .technical-block { min-width: 0; }
+
+      .mobile-event-list::before {
+        content: '';
+        position: absolute;
+        top: 8px;
+        bottom: 24px;
+        left: 17px;
+        width: 2px;
+        background: rgba(124,196,255,.16);
+      }
+
+      .mobile-event {
+        --event-color: var(--accent);
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 5px 10px;
+        width: 100%;
+        margin: 0 0 10px;
+        padding: 12px;
+        border: 1px solid rgba(255,255,255,.09);
+        border-left: 4px solid var(--event-color);
+        border-radius: 13px;
+        background: rgba(255,255,255,.035);
+        color: var(--text);
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .mobile-event::before {
+        content: '';
+        position: absolute;
+        top: 19px;
+        left: -19px;
+        width: 8px;
+        height: 8px;
+        border: 3px solid var(--bg);
+        border-radius: 50%;
+        background: var(--event-color);
+        box-sizing: content-box;
+      }
+
+      .mobile-event:active { transform: scale(.99); }
+      .mobile-event-date { color: var(--accent); font-size: 11px; font-weight: 900; }
+      .mobile-event-label {
+        align-self: start;
+        padding: 3px 7px;
+        border-radius: 999px;
+        background: var(--event-color);
+        color: white;
+        font-size: 9px;
+        font-weight: 900;
+      }
+      .mobile-event-title { grid-column: 1 / -1; font-size: 13px; font-weight: 850; line-height: 1.3; }
+      .mobile-event-category { grid-column: 1 / -1; color: var(--muted); font-size: 11px; line-height: 1.3; }
+      .mobile-events-empty { padding: 14px 10px 18px; color: var(--muted); font-size: 12px; text-align: center; }
+      .mobile-entity-link {
+        display: flex;
+        justify-content: center;
+        margin: 2px 0 0;
+        padding: 10px;
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 850;
+        text-decoration: none;
+      }
+
+      .modal-backdrop { align-items: flex-end; padding: 0; }
+      .modal-card { width: 100%; max-height: 82vh; border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+      .detail-actions { justify-content: stretch; }
+      .detail-link { flex: 1; justify-content: center; min-height: 44px; }
     }
   </style>
 </head>
@@ -489,18 +855,30 @@
         <div class="legend-item"><div class="legend-color" style="background-color: var(--color-man-ord);"></div><span><strong>MAN</strong> - Manutenzione ordinaria</span></div>
         <div class="legend-item"><div class="legend-color" style="background-color: var(--color-manstra-sw);"></div><span><strong>STR</strong> - Straordinaria software</span></div>
         <div class="legend-item"><div class="legend-color" style="background-color: var(--color-manstra-hw);"></div><span><strong>STR</strong> - Straordinaria hardware</span></div>
+        <div class="legend-item"><div class="legend-color" style="background-color: var(--color-problem-sw);"></div><span><strong>SW</strong> - Problema software</span></div>
+        <div class="legend-item"><div class="legend-color" style="background-color: var(--color-problem-hw);"></div><span><strong>HW</strong> - Problema hardware</span></div>
+        <div class="legend-item"><div class="legend-color" style="background-color: var(--color-incident);"></div><span><strong>INC</strong> - Incidente</span></div>
+        <div class="legend-item"><div class="legend-color" style="background-color: var(--color-other);"></div><span><strong>EVT</strong> - Altro evento</span></div>
+      </div>
+
+      <div class="section-title" style="margin-top:14px;">Versione MCU / scheda madre</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-color" style="background-color: var(--mcu-new);"></div><span>Versione più recente</span></div>
+        <div class="legend-item"><div class="legend-color" style="background-color: var(--mcu-mid);"></div><span>Versione intermedia</span></div>
+        <div class="legend-item"><div class="legend-color" style="background-color: var(--mcu-old);"></div><span>Versione più vecchia</span></div>
       </div>
     </div>
 
     {% if robot_rows %}
       <div class="section">
         <div class="section-title">Timeline eventi</div>
-        <p class="section-hint">Gli eventi più recenti sono a sinistra, quelli più vecchi a destra. Clic sul nome robot per aprire la scheda robot. Clic su una chip evento per vedere il dettaglio. Doppio click per aprire direttamente il report collegato.</p>
-        <div class="table-container">
+        <p class="section-hint">Gli eventi sono ordinati dal più recente al più vecchio. Seleziona un evento per vedere il dettaglio e aprire il report collegato.</p>
+
+        <div class="table-container desktop-timeline">
           <table>
             <thead>
               <tr>
-                <th>ID Robot</th>
+                <th title="Numero robot / sigla elemento - seleziona la riga per i dettagli">ID</th>
                 {% for date in unique_dates %}
                   <th title="{{ date.key }}">{{ date.label }}</th>
                 {% endfor %}
@@ -508,33 +886,20 @@
             </thead>
             <tbody>
               {% for row in robot_rows %}
-                <tr>
-                  <td>
-                    <div class="robot-first-col">
-                      <a class="robot-link" href="{{ row.robot_url }}">{{ row.robot_id }}</a>
-                      <div class="summary-badges">
-                        {% set summary = row.summary %}
-                        {% if summary.qr %}<span class="summary-badge qr">QR{{ summary.qr }}</span>{% endif %}
-                        {% if summary.fw %}<span class="summary-badge fw">FW{{ summary.fw }}</span>{% endif %}
-                        {% if summary.mcu %}<span class="summary-badge mcu">MCU{{ summary.mcu }}</span>{% endif %}
-                        {% if summary.bat %}<span class="summary-badge bat">BAT{{ summary.bat }}</span>{% endif %}
-                        {% if summary.man_ord %}<span class="summary-badge man_ord">MAN{{ summary.man_ord }}</span>{% endif %}
-                        {% if summary.manstra_sw %}<span class="summary-badge manstra_sw">STR SW {{ summary.manstra_sw }}</span>{% endif %}
-                        {% if summary.manstra_hw %}<span class="summary-badge manstra_hw">STR HW {{ summary.manstra_hw }}</span>{% endif %}
-                      </div>
-                      {% if row.software_badges %}
-                        <div class="side-badges">
-                          {% for badge in row.software_badges %}
-                            <span class="side-badge version" style="background: {{ badge.color }};">{{ badge.text }}</span>
-                          {% endfor %}
-                        </div>
-                      {% endif %}
-                      {% if row.hardware_badges %}
-                        <div class="side-badges">
-                          {% for badge in row.hardware_badges %}
-                            <span class="side-badge part" title="{{ badge.text }}">{{ badge.text }}</span>
-                          {% endfor %}
-                        </div>
+                <tr
+                  class="timeline-row{% if loop.index0 is odd %} row-alt{% endif %}"
+                  data-expand-target="robot-detail-{{ row.robot_id }}"
+                  role="button"
+                  tabindex="0"
+                  aria-expanded="false"
+                >
+                  <td class="id-cell" data-mcu-rank="{{ row.kernel_rank }}">
+                    <div class="id-wrap">
+                      <span class="id-value" title="{{ row.entity_label }} - seleziona la riga per i dettagli">
+                        {{ row.entity_short }}<span class="id-caret">▾</span>
+                      </span>
+                      {% if row.kernel_short %}
+                        <span class="mcu-chip" data-mcu-rank="{{ row.kernel_rank }}" title="Versione MCU / scheda madre: {{ row.kernel_version }}">{{ row.kernel_short }}</span>
                       {% endif %}
                     </div>
                   </td>
@@ -546,7 +911,7 @@
                         <div class="event-cell">
                           {% for event in events_on_date %}
                             <div
-                              class="event-dot"
+                              class="event-dot js-event-trigger"
                               data-type="{{ event.event_type }}"
                               data-report-url="{{ event.report_url }}"
                               data-modal-title="{{ event.detail_modal_title|e }}"
@@ -571,10 +936,44 @@
                     </td>
                   {% endfor %}
                 </tr>
+                <tr id="robot-detail-{{ row.robot_id }}" class="robot-detail-row" hidden>
+                  <td colspan="{{ unique_dates|length + 1 }}">
+                    <div class="robot-expanded-panel">
+                      {% if row.entity_kind == 'robot' %}
+                        <div class="technical-block">
+                          <span class="technical-label">Versione kernel</span>
+                          {% if row.kernel_short %}
+                            <span class="mcu-chip" data-mcu-rank="{{ row.kernel_rank }}">{{ row.kernel_short }}</span>
+                          {% endif %}
+                          <span class="kernel-value">{{ row.kernel_version or 'Non disponibile' }}</span>
+                        </div>
+                      {% else %}
+                        <div class="technical-block">
+                          <span class="technical-label">Elemento</span>
+                          <span class="kernel-value">{{ row.entity_label }}</span>
+                        </div>
+                      {% endif %}
+                      <div class="technical-block">
+                        <span class="technical-label">Pezzi sostituiti</span>
+                        {% if row.hardware_badges %}
+                          <div class="replacement-badges">
+                            {% for badge in row.hardware_badges %}
+                              <span class="replacement-badge" title="{{ badge.text }}">{{ badge.text }}</span>
+                            {% endfor %}
+                          </div>
+                        {% else %}
+                          <span class="technical-empty">Nessun pezzo sostituito rilevato.</span>
+                        {% endif %}
+                      </div>
+                      <a class="panel-entity-link" href="{{ row.robot_url }}">Apri scheda →</a>
+                    </div>
+                  </td>
+                </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
+
       </div>
     {% else %}
       <div class="section">
@@ -633,12 +1032,34 @@
         modal.setAttribute('aria-hidden', 'true');
       }
 
-      document.querySelectorAll('.event-dot').forEach((dot) => {
+      document.querySelectorAll('.js-event-trigger').forEach((dot) => {
         dot.addEventListener('click', () => openModal(dot));
         dot.addEventListener('dblclick', () => {
           if (dot.dataset.reportUrl) {
             window.location.href = dot.dataset.reportUrl;
           }
+        });
+      });
+
+      function toggleRobotRow(row) {
+        const detailRow = document.getElementById(row.dataset.expandTarget || '');
+        if (!detailRow) return;
+
+        const willOpen = detailRow.hidden;
+        detailRow.hidden = !willOpen;
+        row.setAttribute('aria-expanded', String(willOpen));
+      }
+
+      document.querySelectorAll('.timeline-row').forEach((row) => {
+        row.addEventListener('click', (event) => {
+          if (event.target.closest('a, button, .js-event-trigger')) return;
+          toggleRobotRow(row);
+        });
+        row.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          if (event.target.closest('a, button, .js-event-trigger')) return;
+          event.preventDefault();
+          toggleRobotRow(row);
         });
       });
 

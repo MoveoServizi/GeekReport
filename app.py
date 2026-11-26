@@ -8,15 +8,19 @@ Nuova nomenclatura pagine:
 - /MedicairGeek/storicoReport  -> Storico Report (Blueprint: consulta_report_bp)
 - /MedicairGeek/disallineamentoQr -> Disallineamento QR (Blueprint: disallineamento_qr_bp)
 """
-#prova login rapido: http://localhost:3570/MedicairGeek/quick-login?token=T3BlcmF
 from __future__ import annotations
 
 import base64
+import binascii
+import secrets
+import threading
+import time
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from flask import Flask, render_template, redirect, request, session, url_for
 
-from config import CREDENTIALS_FILE
+import gestione_utenti
 from log_utils import log_activity
 from report_incidente import report_incidente_bp
 from consulta_report import consulta_report_bp
@@ -24,122 +28,176 @@ from info_impianto import ensure_info_impianto_cache, info_impianto_bp
 from disallineamento_qr import disallineamento_qr_bp
 
 
-AUTH_ENABLED = False  # Imposta True per abilitare il login, False per bypassare l'autenticazione
-#Operatore:ReportGeek --> http://localhost:3570/MedicairGeek/quick-login?token=T3BlcmF0b3JlOlJlcG9ydEdlZWs=  
-LOGIN_EXEMPT = [
-    "/MedicairGeek/login",
-    "/MedicairGeek/logout",
-    "/MedicairGeek/quick-login",
-    "/MedicairGeek/static/",
-]
+# ------------------------------------------------------------------ login
+# Utenti in utenti.json (password solo come hash), gestiti da terminale con
+#   venv\Scripts\python.exe gestione_utenti.py lista|aggiungi|password|rimuovi|link
+# Il QR dell'Operatore punta a /MedicairGeek/quick-login?token=<base64 di Operatore:password>
+AUTH_ENABLED = True  # False = bypass completo dell'autenticazione (solo per debug locale)
+PREFIX = "/MedicairGeek"
+FILE_SECRET = Path(__file__).resolve().parent / ".secret_key"
+LOGIN_EXEMPT = (
+    f"{PREFIX}/login",
+    f"{PREFIX}/logout",
+    f"{PREFIX}/quick-login",
+    f"{PREFIX}/static/",
+)
+
+# blocco anti brute-force: max 5 tentativi errati per IP in 10 minuti
+_tentativi: dict[str, list[float]] = {}
+_lock_tentativi = threading.Lock()
+MAX_TENTATIVI, FINESTRA_SEC = 5, 600
 
 
-def load_credentials() -> dict[str, str]:
-    if not CREDENTIALS_FILE.exists():
-        return {}
+def chiave_segreta() -> str:
+    """Chiave per firmare i cookie di sessione, creata al primo avvio."""
+    try:
+        k = FILE_SECRET.read_text(encoding="utf-8").strip()
+        if k:
+            return k
+    except FileNotFoundError:
+        pass
+    k = secrets.token_hex(32)
+    FILE_SECRET.write_text(k, encoding="utf-8")
+    return k
 
-    credentials: dict[str, str] = {}
-    text = CREDENTIALS_FILE.read_text(encoding="utf-8")
-    for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if ":" not in line:
-            continue
-        username, password = line.split(":", 1)
-        credentials[username.strip()] = password.strip()
-    return credentials
+
+def _ip_client() -> str:
+    # dietro Caddy l'IP vero e' in X-Forwarded-For
+    return request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "?"
+
+
+def _bloccato(ip: str) -> bool:
+    adesso = time.time()
+    with _lock_tentativi:
+        lista = [t for t in _tentativi.get(ip, []) if adesso - t < FINESTRA_SEC]
+        _tentativi[ip] = lista
+        return len(lista) >= MAX_TENTATIVI
+
+
+def _registra_fallito(ip: str) -> None:
+    with _lock_tentativi:
+        _tentativi.setdefault(ip, []).append(time.time())
+
+
+def _next_sicuro(url: str | None) -> str:
+    """Accetta solo redirect interni all'app (niente open redirect verso altri siti)."""
+    url = (url or "").strip()
+    if url.startswith(PREFIX) and not url.startswith("//") and "\\" not in url:
+        return url
+    return url_for("home")
+
+
+def _apri_sessione(nome: str) -> None:
+    session.clear()
+    session.permanent = True
+    session["user"] = gestione_utenti.normalizza(nome)
 
 
 def is_exempt_path(path: str) -> bool:
-    if path.startswith("/MedicairGeek/static/"):
-        return True
-    return any(path == exempt or path.startswith(exempt) for exempt in LOGIN_EXEMPT)
+    return any(path == p or path.startswith(p) for p in LOGIN_EXEMPT)
 
 
 def create_app() -> Flask:
     app = Flask(__name__, static_folder="static", static_url_path="/MedicairGeek/static")
-    app.config["SECRET_KEY"] = "CHANGE_ME__report_medicair_secret"
-    app.config["MAX_CONTENT_LENGTH"] = 300 * 1024 * 1024  # 300MB
-    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
+    app.config.update(
+        SECRET_KEY=chiave_segreta(),
+        MAX_CONTENT_LENGTH=300 * 1024 * 1024,  # 300MB
+        SESSION_COOKIE_NAME="medicair_geek",
+        SESSION_COOKIE_PATH=PREFIX,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        # 7 giorni: l'operatore sul campo non deve riscansionare il QR ogni turno
+        PERMANENT_SESSION_LIFETIME=timedelta(days=7),
+    )
+
+    if AUTH_ENABLED and not gestione_utenti.carica_utenti():
+        print("[Login] Nessun utente in utenti.json: crealo con  python gestione_utenti.py aggiungi NOME")
+
+    @app.context_processor
+    def utente_corrente():
+        return {"current_user": session.get("user")}
 
     @app.before_request
     def require_login():
-        if not AUTH_ENABLED:
+        if not AUTH_ENABLED or is_exempt_path(request.path):
             return None
-        if is_exempt_path(request.path):
+        utente = session.get("user")
+        if utente and gestione_utenti.esiste(utente):
             return None
-        if session.get("user"):
-            return None
-        return redirect(url_for("login", next=request.path))
+        session.clear()  # utente rimosso da utenti.json -> fuori subito
+        # dopo il login si torna alla pagina richiesta (solo per GET: un POST scaduto torna alla home)
+        if request.method == "GET":
+            return redirect(url_for("login", next=request.full_path.rstrip("?")))
+        return redirect(url_for("login"))
 
     @app.get("/MedicairGeek/login")
     def login():
-        if session.get("user"):
-            return redirect(url_for("home"))
+        if AUTH_ENABLED and gestione_utenti.esiste(session.get("user")):
+            return redirect(_next_sicuro(request.args.get("next")))
         return render_template("login.html", error=None, next=request.args.get("next", ""))
 
     @app.post("/MedicairGeek/login")
     def login_post():
-        username = (request.form.get("username") or "").strip()
-        password = (request.form.get("password") or "").strip()
-        next_url = request.form.get("next") or request.args.get("next") or url_for("home")
+        ip = _ip_client()
+        nome = gestione_utenti.normalizza(request.form.get("username"))
+        password = request.form.get("password") or ""
+        next_url = _next_sicuro(request.form.get("next"))
 
-        credentials = load_credentials()
-        if username and password and credentials.get(username) == password:
-            session.permanent = True
-            session["user"] = username
-            log_activity(f"login_success | user={username} | ip={request.remote_addr} | next={next_url}")
+        if _bloccato(ip):
+            log_activity(f"login_blocked | user={nome or 'unknown'} | ip={ip}")
+            errore = "Troppi tentativi errati: riprova fra qualche minuto."
+        elif gestione_utenti.verifica(nome, password):
+            _apri_sessione(nome)
+            log_activity(f"login_success | user={nome} | ip={ip} | next={next_url}")
             return redirect(next_url)
+        else:
+            _registra_fallito(ip)
+            log_activity(f"login_failure | user={nome or 'unknown'} | ip={ip}")
+            errore = "Utente o password errati."
 
-        log_activity(f"login_failure | user={username or 'unknown'} | ip={request.remote_addr} | next={next_url}")
-        return render_template(
-            "login.html",
-            error="Utente o password non validi.",
-            next=request.form.get("next", ""),
-        )
+        return render_template("login.html", error=errore, next=request.form.get("next", ""), username=nome)
 
     @app.get("/MedicairGeek/logout")
     def logout():
         user = session.get("user")
         session.clear()
         if user:
-            log_activity(f"logout | user={user} | ip={request.remote_addr}")
+            log_activity(f"logout | user={user} | ip={_ip_client()}")
         return redirect(url_for("login"))
 
     @app.get("/MedicairGeek/quick-login")
     def quick_login():
-        """Quick login con credenziali codificate in base64.
-        
-        Parametro: token (base64 di username:password)
-        Esempio: /MedicairGeek/quick-login?token=T3BlcmF0b3JlOlJlcG9ydEdlZWs=
-        """
-        token = request.args.get("token", "").strip()
-        redirect_to = request.args.get("next", url_for("home"))
+        """Login da QR: token = base64 di "username:password".
 
-        if not token:
-            log_activity(f"quick_login_failure | reason=no_token | ip={request.remote_addr}")
-            return redirect(url_for("login"))
+        Il formato resta identico a quello dei QR gia' stampati per l'Operatore,
+        ma ora la password viene verificata contro l'hash in utenti.json.
+        Il link per un QR si genera con:  python gestione_utenti.py link NOME
+        """
+        ip = _ip_client()
+        token = (request.args.get("token") or "").strip()
+        redirect_to = _next_sicuro(request.args.get("next"))
+
+        if _bloccato(ip):
+            log_activity(f"quick_login_blocked | ip={ip}")
+            return render_template("login.html", error="Troppi tentativi errati: riprova fra qualche minuto.", next="")
 
         try:
-            decoded = base64.b64decode(token).decode("utf-8")
-            if ":" not in decoded:
-                raise ValueError("Invalid token format")
-            
-            username, password = decoded.split(":", 1)
-            credentials = load_credentials()
-            
-            if username and password and credentials.get(username) == password:
-                session.permanent = True
-                session["user"] = username
-                log_activity(f"quick_login_success | user={username} | ip={request.remote_addr} | next={redirect_to}")
-                return redirect(redirect_to)
-            else:
-                log_activity(f"quick_login_failure | user={username or 'unknown'} | reason=invalid_credentials | ip={request.remote_addr}")
-                return redirect(url_for("login"))
-        except Exception as exc:
-            log_activity(f"quick_login_failure | reason=decode_error | error={str(exc)} | ip={request.remote_addr}")
-            return redirect(url_for("login"))
+            # alcuni lettori QR sostituiscono "+" con spazio: lo ripristino
+            decoded = base64.b64decode(token.replace(" ", "+"), validate=True).decode("utf-8")
+            nome, password = decoded.split(":", 1)
+        except (binascii.Error, UnicodeDecodeError, ValueError):
+            _registra_fallito(ip)
+            log_activity(f"quick_login_failure | reason=invalid_token | ip={ip}")
+            return render_template("login.html", error="QR non valido: accedi con utente e password.", next="")
+
+        if gestione_utenti.verifica(nome, password):
+            _apri_sessione(nome)
+            log_activity(f"quick_login_success | user={session['user']} | ip={ip} | next={redirect_to}")
+            return redirect(redirect_to)
+
+        _registra_fallito(ip)
+        log_activity(f"quick_login_failure | user={gestione_utenti.normalizza(nome) or 'unknown'} | reason=invalid_credentials | ip={ip}")
+        return render_template("login.html", error="QR non piu' valido (password cambiata?): accedi con utente e password.", next="")
 
     try:
         ensure_info_impianto_cache()

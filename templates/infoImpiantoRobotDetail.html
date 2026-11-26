@@ -278,12 +278,14 @@
         </div>
       </div>
 
+      {% include '_entityTimeline.html' %}
+
       {% if robot_version %}
         <div class="section">
           <div class="sectionTitle">Dati tecnici da robotVersion.xlsx</div>
           <div class="summary technicalSummary">
             <div class="pill">
-              <span class="pillLabel">Versione sistema Linux</span>
+              <span class="pillLabel">Versione kernel attuale</span>
               <span class="pillValue technical">{{ robot_version.system_version or "—" }}</span>
             </div>
             <div class="pill">

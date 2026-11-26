@@ -104,7 +104,10 @@
         <a class="btn secondary" href="/MedicairGeek/infoImpianto">Info Impianto</a>
         <!-- <a class="btn secondary" href="/MedicairGeek/reportIntervento">Report Intervento</a> ... -->
       </div>
-      <div class="footer">Moveo Servizi</div>
+      <div class="footer">
+        Moveo Servizi
+        {% if current_user %} · {{ current_user }} · <a href="{{ url_for('logout') }}" style="color:var(--accent)">Esci</a>{% endif %}
+      </div>
     </div>
   </div>
 </body>

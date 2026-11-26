@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 from flask import Blueprint, jsonify, render_template, request
 from openpyxl import load_workbook
 
-from config import REPORT_BASE_DIR, REPORT_EXCEL_PATH
+from config import REPORT_BASE_DIR, REPORT_EXCEL_PATH, ROBOT_VERSION_PATH
 from log_utils import log_activity
 
 
@@ -21,6 +21,20 @@ ROBOT_IDS = [
     "16313", "16314", "16325", "16337", "16339", "16340", "16348", "16349", "16350",
 ]
 
+SECONDARY_ENTITIES = [
+    {"id": "pavimento", "label": "Pavimento", "short": "PAV", "slug": "pavimento", "aliases": ["Pavimento"]},
+    {"id": "workingstation1", "label": "Working Station 1", "short": "WS1", "slug": "workingstation1", "aliases": ["WorkingStation1", "Working Station 1", "Station 1"]},
+    {"id": "workingstation2", "label": "Working Station 2", "short": "WS2", "slug": "workingstation2", "aliases": ["WorkingStation2", "Working Station 2", "Station 2"]},
+    {"id": "workingstation3", "label": "Working Station 3", "short": "WS3", "slug": "workingstation3", "aliases": ["WorkingStation3", "Working Station 3", "Station 3"]},
+    {"id": "chargingstation1", "label": "Charging Station 1", "short": "CS1", "slug": "chargingstation1", "aliases": ["ChargingStation1", "Charging Station 1"]},
+    {"id": "chargingstation2", "label": "Charging Station 2", "short": "CS2", "slug": "chargingstation2", "aliases": ["ChargingStation2", "Charging Station 2"]},
+    {"id": "scaffale", "label": "Scaffale", "short": "SCAF", "slug": "scaffale", "aliases": ["Scaffale", "Scaffali"]},
+    {"id": "rete-wifi-lan", "label": "Rete Wifi / LAN", "short": "RETE", "slug": "rete-wifi-lan", "aliases": ["Rete Wifi/LAN", "Rete Wifi / LAN", "Wifi", "LAN"]},
+    {"id": "rms", "label": "RMS", "short": "RMS", "slug": "rms", "aliases": ["RMS"]},
+    {"id": "wms", "label": "WMS", "short": "WMS", "slug": "wms", "aliases": ["WMS"]},
+    {"id": "altro", "label": "Altro", "short": "ALTRO", "slug": "altro", "aliases": ["Altro", "Ignoti"]},
+]
+
 EVENT_TYPE_QR = "qr"
 EVENT_TYPE_FW = "fw"
 EVENT_TYPE_MCU = "mcu"
@@ -28,6 +42,10 @@ EVENT_TYPE_BAT = "bat"
 EVENT_TYPE_MAN_ORD = "man_ord"
 EVENT_TYPE_MANSTRA_SW = "manstra_sw"
 EVENT_TYPE_MANSTRA_HW = "manstra_hw"
+EVENT_TYPE_PROBLEM_SW = "problem_sw"
+EVENT_TYPE_PROBLEM_HW = "problem_hw"
+EVENT_TYPE_INCIDENT = "incident"
+EVENT_TYPE_OTHER = "other"
 
 EVENT_TYPE_ORDER = [
     EVENT_TYPE_QR,
@@ -37,6 +55,10 @@ EVENT_TYPE_ORDER = [
     EVENT_TYPE_MAN_ORD,
     EVENT_TYPE_MANSTRA_SW,
     EVENT_TYPE_MANSTRA_HW,
+    EVENT_TYPE_PROBLEM_SW,
+    EVENT_TYPE_PROBLEM_HW,
+    EVENT_TYPE_INCIDENT,
+    EVENT_TYPE_OTHER,
 ]
 
 EVENT_LABEL_PREFIX = {
@@ -47,6 +69,10 @@ EVENT_LABEL_PREFIX = {
     EVENT_TYPE_MAN_ORD: "MAN",
     EVENT_TYPE_MANSTRA_SW: "STR",
     EVENT_TYPE_MANSTRA_HW: "STR",
+    EVENT_TYPE_PROBLEM_SW: "SW",
+    EVENT_TYPE_PROBLEM_HW: "HW",
+    EVENT_TYPE_INCIDENT: "INC",
+    EVENT_TYPE_OTHER: "EVT",
 }
 
 PALETTE = [
@@ -67,6 +93,13 @@ SOFTWARE_RE = re.compile(r"\b(software|firmware|update|upgrade|versione|version)
 BATTERY_RE = re.compile(r"\b(batteria|battery)\b", re.IGNORECASE)
 HARDWARE_HINT_RE = re.compile(
     r"\b(motore|motor|ruota|wheel|sensore|sensor|pedana|lifter|bumper|scheda|board|camera|telecamera|charger|caricatore|ricambio|sostit)\b",
+    re.IGNORECASE,
+)
+KERNEL_VERSION_RE = re.compile(r"(\d+(?:\.\d+){2,3})")
+REPLACED_COMPONENT_RE = re.compile(
+    r"\b(batteria|battery|mcu|scheda madre|mainboard|motherboard|motore|motor|ruota|wheel|"
+    r"sensore|sensor|pedana|lifter|bumper|camera|telecamera|encoder|laser|lidar|cavo|cablaggio|"
+    r"charger|caricatore|stampante|printer)\b",
     re.IGNORECASE,
 )
 
@@ -125,6 +158,10 @@ def _build_text_blob(*values: Any) -> str:
     return " ".join(_normalize_str(v).lower() for v in values if _normalize_str(v))
 
 
+def _normalize_entity_token(value: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", "", _normalize_str(value).lower())
+
+
 def _extract_robot_ids(robot_value: Any) -> List[str]:
     text = _normalize_str(robot_value)
     if not text:
@@ -136,6 +173,29 @@ def _extract_robot_ids(robot_value: Any) -> List[str]:
         if robot_id in text and robot_id not in seen:
             found.append(robot_id)
             seen.add(robot_id)
+    return found
+
+
+def _extract_timeline_entity_ids(robot_value: Any) -> List[str]:
+    text = _normalize_str(robot_value)
+    if not text:
+        return []
+
+    tokens = [part.strip() for part in re.split(r"[,;|]+", text) if part.strip()]
+    normalized_tokens = {_normalize_entity_token(token) for token in tokens}
+    found = _extract_robot_ids(text)
+    seen = set(found)
+
+    if "tutti" in normalized_tokens:
+        found = list(ROBOT_IDS)
+        seen = set(found)
+
+    for entity in SECONDARY_ENTITIES:
+        aliases = {_normalize_entity_token(alias) for alias in entity["aliases"]}
+        if normalized_tokens.intersection(aliases) and entity["id"] not in seen:
+            found.append(entity["id"])
+            seen.add(entity["id"])
+
     return found
 
 
@@ -211,6 +271,153 @@ def _extract_hardware_parts(row: Dict[str, Any]) -> List[str]:
     return out
 
 
+def _normalize_replaced_component(value: str) -> str:
+    compact = " ".join(_normalize_str(value).split()).strip(" -")
+    lowered = compact.lower()
+    is_left = any(token in lowered for token in (" sx", "sinistr"))
+    is_right = any(token in lowered for token in (" dx", "destr"))
+    side = " sinistra" if is_left else (" destra" if is_right else "")
+    masculine_side = " sinistro" if is_left else (" destro" if is_right else "")
+
+    if "batteria" in lowered or "battery" in lowered:
+        if "encoder" in lowered:
+            return "Batteria encoder lifter"
+        if "lifter" in lowered or "pedana" in lowered:
+            return "Batteria lifter"
+        return "Batteria"
+    if re.search(r"\bmcu\b", lowered) or "scheda madre" in lowered or "mainboard" in lowered or "motherboard" in lowered:
+        return "MCU / Scheda madre"
+    if "motore" in lowered or "motor" in lowered or "motere" in lowered:
+        if "lifter" in lowered:
+            return "Motore lifter"
+        if "ruota" in lowered or "wheel" in lowered:
+            return f"Motore ruota{side}"
+        return f"Motore{masculine_side}"
+    if "ruota" in lowered or "wheel" in lowered:
+        return f"Ruota{side}"
+    if "pedana" in lowered or "lifter" in lowered:
+        return "Pedana / Lifter"
+    if "camera" in lowered or "telecamera" in lowered:
+        return "Camera"
+    if "bumper" in lowered:
+        return "Bumper"
+    if "sensore" in lowered or "sensor" in lowered:
+        return "Sensore"
+    if "encoder" in lowered:
+        return "Encoder"
+    return compact
+
+
+def _extract_replaced_parts(row: Dict[str, Any]) -> List[str]:
+    explicit = _split_parts(row.get("parti_coinvolte"))
+    rejected_phrases = (
+        "software", "firmware", "update", "aggiornamento", "nessun", "non sostit",
+        "reinserit", "rimess", "rimos", "problema", "sospett", "calibrat",
+    )
+    replacements: List[str] = []
+    for part in explicit:
+        compact = " ".join(part.replace("_x000D_", " ").split()).strip(" -")
+        lowered = compact.lower()
+        if not compact or lowered in {"no", "n/a", "na", "-"}:
+            continue
+        if len(compact) > 60 or any(phrase in lowered for phrase in rejected_phrases):
+            continue
+        if not REPLACED_COMPONENT_RE.search(compact):
+            continue
+        cleaned = re.sub(r"^(?:sostituit[oaie]?|cambiat[oaie]?|cambio)\s+", "", compact, flags=re.IGNORECASE)
+        cleaned = _normalize_replaced_component(cleaned)
+        if cleaned and cleaned.lower() not in {item.lower() for item in replacements}:
+            replacements.append(cleaned)
+
+    if replacements:
+        return replacements[:8]
+
+    keywords = ("sostit", "cambiat", "ricambio", "rimpiazz")
+    for field in ("risoluzione", "note", "update1", "update2", "errore"):
+        text = _normalize_str(row.get(field))
+        if text and any(keyword in text.lower() for keyword in keywords):
+            matches: List[str] = []
+            component_patterns = [
+                ("Batteria encoder lifter", r"batteria[^.;\n]{0,35}encoder|encoder[^.;\n]{0,35}batteria"),
+                ("MCU / Scheda madre", r"\bmcu\b|scheda madre|mainboard|motherboard"),
+                ("Motore lifter", r"motore[^.;\n]{0,25}lifter|lifter[^.;\n]{0,25}motore"),
+                ("Motore ruota", r"motore[^.;\n]{0,25}ruota|ruota[^.;\n]{0,25}motore"),
+                ("Batteria", r"\bbatteria\b|\bbattery\b"),
+                ("Ruota", r"\bruota\b|\bwheel\b"),
+                ("Motore", r"\bmotore\b|\bmotor\b"),
+                ("Pedana / Lifter", r"\bpedana\b|\blifter\b"),
+                ("Bumper", r"\bbumper\b"),
+                ("Sensore", r"\bsensore\b|\bsensor\b"),
+                ("Camera", r"\bcamera\b|\btelecamera\b"),
+            ]
+            for label, pattern in component_patterns:
+                if re.search(pattern, text, re.IGNORECASE) and label not in matches:
+                    matches.append(label)
+            if matches:
+                return matches[:8]
+
+    return []
+
+
+def _extract_kernel_short(value: Any) -> str:
+    """Estrae il solo numero di versione (es. 3.6.4.13) dalla stringa kernel/MCU."""
+    match = KERNEL_VERSION_RE.search(_normalize_str(value))
+    return match.group(1) if match else ""
+
+
+def _kernel_sort_key(short_version: str) -> tuple:
+    return tuple(int(part) for part in short_version.split(".") if part.isdigit())
+
+
+def _build_kernel_rank_map(kernel_versions: Dict[str, str]) -> Dict[str, str]:
+    """Classifica le versioni MCU presenti: la più recente 'new', la più vecchia 'old', le altre 'mid'."""
+    shorts = {_extract_kernel_short(version) for version in kernel_versions.values()}
+    shorts.discard("")
+    if not shorts:
+        return {}
+
+    ordered = sorted(shorts, key=_kernel_sort_key)
+    newest = ordered[-1]
+    oldest = ordered[0]
+
+    ranks: Dict[str, str] = {}
+    for short_version in ordered:
+        if short_version == newest:
+            ranks[short_version] = "new"
+        elif short_version == oldest:
+            ranks[short_version] = "old"
+        else:
+            ranks[short_version] = "mid"
+    return ranks
+
+
+def _read_robot_kernel_versions() -> Dict[str, str]:
+    versions: Dict[str, str] = {}
+    try:
+        if not ROBOT_VERSION_PATH.exists() or not ROBOT_VERSION_PATH.is_file():
+            return versions
+
+        wb = load_workbook(ROBOT_VERSION_PATH, data_only=True, read_only=True)
+        try:
+            ws = wb["Robot"] if "Robot" in wb.sheetnames else wb.active
+            for row in ws.iter_rows(min_row=2, values_only=True):
+                if not row:
+                    continue
+                full_id = _normalize_str(row[0])
+                kernel_version = _normalize_str(row[1] if len(row) > 1 else "")
+                if not full_id or not kernel_version:
+                    continue
+                short_id = full_id[-5:]
+                if short_id in ROBOT_IDS:
+                    versions[short_id] = kernel_version
+        finally:
+            wb.close()
+    except Exception as exc:
+        print(f"[DisallineamentoQR] Lettura versioni kernel fallita: {exc}")
+
+    return versions
+
+
 def _version_badge_color(version: str) -> str:
     if not version:
         return "#5a6b7c"
@@ -241,10 +448,43 @@ def _categorize_event(row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             "hardware_parts": [],
         }
 
+    if "problema software" in categoria:
+        return {
+            "event_type": EVENT_TYPE_PROBLEM_SW,
+            "detail_category": "Problema software",
+            "software_components": _extract_components(full_text),
+            "software_versions": _extract_versions(titolo, parti_coinvolte, note, risoluzione),
+            "hardware_parts": [],
+        }
+
+    if "problema hardware" in categoria:
+        return {
+            "event_type": EVENT_TYPE_PROBLEM_HW,
+            "detail_category": "Problema hardware",
+            "software_components": [],
+            "software_versions": [],
+            "hardware_parts": _extract_hardware_parts(row),
+        }
+
+    if "incidente" in categoria:
+        return {
+            "event_type": EVENT_TYPE_INCIDENT,
+            "detail_category": _normalize_str(row.get("categoria")) or "Incidente",
+            "software_components": [],
+            "software_versions": [],
+            "hardware_parts": _extract_hardware_parts(row),
+        }
+
     is_manutenzione_stra = "intervento manutenzione straordinaria" in categoria
     is_manutenzione = is_manutenzione_stra or "intervento manutenzione" in categoria
     if not is_manutenzione:
-        return None
+        return {
+            "event_type": EVENT_TYPE_OTHER,
+            "detail_category": _normalize_str(row.get("categoria")) or "Altro evento",
+            "software_components": [],
+            "software_versions": [],
+            "hardware_parts": _extract_hardware_parts(row),
+        }
 
     if is_manutenzione_stra:
         software_components = _extract_components(full_text)
@@ -335,10 +575,12 @@ def _read_events_from_excel() -> List[Dict[str, Any]]:
                 "errore": _normalize_str(_get_cell(row, header_map, "errore", "Errore")),
                 "risoluzione": _normalize_str(_get_cell(row, header_map, "risoluzione", "Risoluzione")),
                 "parti_coinvolte": _normalize_str(_get_cell(row, header_map, "parti_coinvolte", "Parti Coinvolte", "parti coinvolte")),
+                "update1": _normalize_str(_get_cell(row, header_map, "update1")),
+                "update2": _normalize_str(_get_cell(row, header_map, "update2")),
             }
 
-            robots = _extract_robot_ids(raw_row["robot"])
-            if not robots:
+            entity_ids = _extract_timeline_entity_ids(raw_row["robot"])
+            if not entity_ids:
                 continue
 
             classification = _categorize_event(raw_row)
@@ -371,7 +613,7 @@ def _read_events_from_excel() -> List[Dict[str, Any]]:
                     "date": date_obj,
                     "date_str": date_str,
                     "date_short": _format_date_short(date_str),
-                    "robots": robots,
+                    "robots": entity_ids,
                     "titolo": titolo,
                     "categoria": raw_row["categoria"],
                     "event_type": classification["event_type"],
@@ -379,6 +621,7 @@ def _read_events_from_excel() -> List[Dict[str, Any]]:
                     "software_components": classification["software_components"],
                     "software_versions": classification["software_versions"],
                     "hardware_parts": classification["hardware_parts"],
+                    "replaced_parts": _extract_replaced_parts(raw_row),
                     "detail_text": "\n".join(detail_lines),
                 }
             )
@@ -392,6 +635,8 @@ def _read_events_from_excel() -> List[Dict[str, Any]]:
 
 def _build_robot_events_table() -> tuple[List[Dict[str, Any]], List[Dict[str, str]], Dict[str, Dict[str, int]]]:
     events = _read_events_from_excel()
+    kernel_versions = _read_robot_kernel_versions()
+    kernel_ranks = _build_kernel_rank_map(kernel_versions)
 
     robot_events_map: Dict[str, List[Dict[str, Any]]] = {}
     all_dates: Dict[str, str] = {}
@@ -413,11 +658,29 @@ def _build_robot_events_table() -> tuple[List[Dict[str, Any]], List[Dict[str, st
     robot_rows: List[Dict[str, Any]] = []
     robot_summary: Dict[str, Dict[str, int]] = {}
 
-    for robot_id in ROBOT_IDS:
-        if robot_id not in robot_events_map:
-            continue
+    timeline_entities = [
+        {
+            "id": robot_id,
+            "label": f"Robot {robot_id}",
+            "short": robot_id,
+            "kind": "robot",
+            "url": f"/MedicairGeek/infoImpianto/robot/{robot_id}",
+        }
+        for robot_id in ROBOT_IDS
+    ] + [
+        {
+            "id": entity["id"],
+            "label": entity["label"],
+            "short": entity["short"],
+            "kind": "secondary",
+            "url": f"/MedicairGeek/infoImpianto/component/{entity['slug']}",
+        }
+        for entity in SECONDARY_ENTITIES
+    ]
 
-        robot_events = robot_events_map[robot_id]
+    for entity in timeline_entities:
+        entity_id = entity["id"]
+        robot_events = robot_events_map.get(entity_id, [])
         robot_events.sort(
             key=lambda event: (
                 event["date"],
@@ -443,10 +706,16 @@ def _build_robot_events_table() -> tuple[List[Dict[str, Any]], List[Dict[str, st
                 label = f"{prefix}{counters[event['event_type']]}"
 
             event["label"] = label
-            event["robot_url"] = f"/MedicairGeek/infoImpianto/robot/{robot_id}"
+            event["robot_url"] = entity["url"]
             event["detail_modal_title"] = event["titolo"] or event["detail_category"]
             event["detail_modal_text"] = event["detail_text"]
             events_by_date.setdefault(event["date_str"], []).append(event)
+
+        for day_events in events_by_date.values():
+            day_events.sort(
+                key=lambda item: (item["date"], item.get("report_id") or 0),
+                reverse=True,
+            )
 
         for event in sorted(robot_events, key=lambda item: item["date"], reverse=True):
             for component in event.get("software_components", []):
@@ -459,30 +728,56 @@ def _build_robot_events_table() -> tuple[List[Dict[str, Any]], List[Dict[str, st
                     "color": _version_badge_color(version or component),
                 }
 
-            for part in event.get("hardware_parts", []):
+            for part in event.get("replaced_parts", []):
                 if part not in recent_parts:
                     recent_parts.append(part)
-                if len(recent_parts) >= 3:
+                if len(recent_parts) >= 8:
                     break
-            if len(recent_parts) >= 3:
+            if len(recent_parts) >= 8:
                 break
 
         software_badges = list(software_state.values())[:3]
-        hardware_badges = [{"text": part} for part in recent_parts[:3]]
+        hardware_badges = [{"text": part} for part in recent_parts[:8]]
 
-        robot_summary[robot_id] = dict(counters)
+        events_desc = sorted(
+            robot_events,
+            key=lambda item: (item["date"], item.get("report_id") or 0),
+            reverse=True,
+        )
+        kernel_version = kernel_versions.get(entity_id, "") if entity["kind"] == "robot" else ""
+        kernel_short = _extract_kernel_short(kernel_version)
+
+        robot_summary[entity_id] = dict(counters)
         robot_rows.append(
             {
-                "robot_id": robot_id,
-                "robot_url": f"/MedicairGeek/infoImpianto/robot/{robot_id}",
+                "robot_id": entity_id,
+                "robot_url": entity["url"],
+                "entity_label": entity["label"],
+                "entity_short": entity["short"],
+                "entity_kind": entity["kind"],
+                "kernel_version": kernel_version,
+                "kernel_short": kernel_short,
+                "kernel_rank": kernel_ranks.get(kernel_short, ""),
                 "events_by_date": events_by_date,
+                "events_desc": events_desc,
+                "latest_date": events_desc[0]["date_short"] if events_desc else "",
+                "events_count": len(events_desc),
                 "software_badges": software_badges,
                 "hardware_badges": hardware_badges,
-                "summary": robot_summary[robot_id],
+                "summary": robot_summary[entity_id],
             }
         )
 
     return robot_rows, unique_dates, robot_summary
+
+
+def get_timeline_row(entity_id: str) -> Optional[Dict[str, Any]]:
+    normalized_id = _normalize_str(entity_id).lower()
+    robot_rows, _, _ = _build_robot_events_table()
+    return next(
+        (row for row in robot_rows if _normalize_str(row.get("robot_id")).lower() == normalized_id),
+        None,
+    )
 
 
 @disallineamento_qr_bp.get("/MedicairGeek/disallineamentoQr")
